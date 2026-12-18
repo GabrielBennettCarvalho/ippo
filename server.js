@@ -10,12 +10,19 @@ const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
 };
 
 http
   .createServer(async (req, res) => {
-    let path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    } catch {
+      res.writeHead(400).end("Bad address");
+      return;
+    }
     if (path.endsWith("/")) path += "index.html";
     const file = normalize(join(root, path));
     if (file !== root && !file.startsWith(root + sep)) {
@@ -33,4 +40,10 @@ http
       res.writeHead(404).end("Not found");
     }
   })
-  .listen(port, () => console.log(`ippo is running at http://localhost:${port}`));
+  .on("error", (error) => {
+    if (error.code !== "EADDRINUSE") throw error;
+    console.error(`Port ${port} is taken. ippo is probably already running: try http://localhost:${port}`);
+    process.exit(1);
+  })
+  // "localhost" keeps it to this computer instead of the whole network.
+  .listen(port, "localhost", () => console.log(`ippo is running at http://localhost:${port}`));
