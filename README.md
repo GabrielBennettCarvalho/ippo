@@ -1,55 +1,56 @@
 # ippo 一歩
 
-A small daily Japanese coach. It sits on top of Anki, with Tae Kim's grammar guide and a
-dictionary built in, and tells you **what to do today and when you're done**, so a big
-Anki pile stops feeling like debt.
+A small app for studying Japanese a bit every day, next to Anki.
 
-- **Sessions:** pick 10, 30 or 60 minutes. ippo walks you through Anki, grammar, speaking, and (on a
-  60) something Japanese you enjoy, with suggestions that fit your level.
-- **Grammar:** Tae Kim's guide, split into 56 lessons and 229 short parts, with a bookmark. After a lesson,
-  three of its example sentences ask whether it stuck; two good days make it **learned**.
-- **Dictionary:** click any Japanese word to see its reading and meaning, conjugated or not.
-  On a button, right-click it. Save words to your own list.
-- **Progress:** finishing a session stamps the day 済 and earns EXP. The roadmap has five chapters,
-  and each takes words, grammar and days to clear.
+I stopped doing Anki for a few months, and the pile of overdue cards made it hard to come back.
+With ippo you choose how long you have (10, 30 or 60 minutes) and it goes through the day's steps:
+some Anki reviews, a grammar lesson, making a few sentences out loud, and on long days watching or
+reading something you like. After that the day gets its 済 stamp, however many cards are still due.
 
-## Setup (once)
+What else it does:
 
-1. In Anki: **Tools → Add-ons → Get Add-ons…**, enter code `2055492159` (AnkiConnect), restart Anki.
-2. Recommended: in your deck's options, turn on **FSRS** (handles overdue cards much better).
-3. In this folder (needs [Node.js](https://nodejs.org)):
+- It has all of Tae Kim's grammar guide, cut into short parts. After a lesson it shows three example
+  sentences in English for you to say in Japanese. Get them right on two different days and the
+  lesson counts as learned.
+- Click a Japanese word to look it up, conjugated or not (right-click if it's on a button). You can
+  save words to a list.
+- You earn levels for time, and clear the chapters of a roadmap with words, grammar and days.
+
+## Running it
+
+You need [Node.js](https://nodejs.org) and Anki.
+
+1. In Anki, go to Tools → Add-ons → Get Add-ons, enter `2055492159` (AnkiConnect) and restart Anki.
+2. In this folder, run:
 
    ```powershell
    npm start
    ```
 
-4. Open <http://localhost:4321> with Anki running. The first time, Anki asks
-   whether to allow this page: say yes.
+3. Open <http://localhost:4321> with Anki running. The first time, Anki asks if the page may connect.
+   Say yes.
 
-If Anki never asks and the dot beside "Anki" stays red, add the page to
-AnkiConnect's allowed list: **Tools → Add-ons → AnkiConnect → Config**, and add
-`"http://localhost:4321"` to `webCorsOriginList`, then restart Anki.
+If Anki doesn't ask and the dot next to "Anki" stays red, open Tools → Add-ons → AnkiConnect → Config,
+add `"http://localhost:4321"` to `webCorsOriginList` and restart Anki.
 
-## How it's put together
+Your progress is saved in the browser, so clearing the browser's data for this page deletes it.
 
-No framework, no build step, no dependencies.
+If you're coming back to a lot of overdue cards, turn on FSRS in the deck's options in Anki. It handles
+them better than the old scheduler.
 
-| File | What it does |
-|---|---|
-| `public/js/app/` | What you can do: sessions, reading, settings, and the saved state |
-| `public/js/io/anki.js` | Talks to Anki through AnkiConnect |
-| `public/js/core/japanese/dictionary.js` | Finds the word at a position and undoes conjugations |
-| `public/js/ui/lookup.js` | The word popup |
-| `public/js/core/progress.js` | Levels, EXP and roadmap chapters |
-| `public/js/core/session.js` | What each session is made of |
-| `tools/` | Scripts that build `public/data/guide/` and `public/data/dict/` from their sources |
+## The code
+
+It's plain JavaScript: `server.js` serves the files in `public/`, and there's nothing to build.
+[CLAUDE.md](CLAUDE.md) explains how it's organized. To run the tests:
 
 ```powershell
 npm test
 ```
 
+The lessons and the dictionary in `public/data/` are made by the scripts in `tools/`.
+
 ## Credits
 
-The grammar guide is by Tae Kim (CC BY-NC-SA 3.0 US) and the dictionary is JMdict by the EDRDG
-(CC BY-SA 4.0). Details and changes are in [CREDITS.md](CREDITS.md). Because of the guide's
-license, ippo can't be used commercially while it's included.
+The grammar guide is by Tae Kim (CC BY-NC-SA 3.0 US) and the dictionary is JMdict, by the EDRDG
+(CC BY-SA 4.0). [CREDITS.md](CREDITS.md) has the details. Because of the guide's license, ippo can't be
+used commercially.

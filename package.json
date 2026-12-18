@@ -2,7 +2,7 @@
   "name": "ippo",
   "version": "0.2.0",
   "private": true,
-  "description": "ippo 一歩: a small daily Japanese study coach that sits on top of Anki and Tae Kim's grammar guide.",
+  "description": "A small app for studying Japanese a bit every day, next to Anki",
   "type": "module",
   "scripts": {
     "start": "node server.js",
