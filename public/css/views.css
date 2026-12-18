@@ -1,135 +1,6 @@
-/* ---------- tokens ---------- */
-:root {
-  color-scheme: light;
-  --paper: #f5f0e6;
-  --paper-2: #ede5d6;
-  --card: #fbf8f2;
-  --field: #fffdf9;
-  --ink: #1e1a16;
-  --ink-2: #5e554b;
-  --ink-3: #998e80;
-  --line: #ded4c3;
-  --shu: #c23b22; /* vermilion, the color of a hanko stamp */
-  --ok: #4d6b4a;
-  --glow: #fff6e6;
-  --tone: #1e1a1622; /* manga screentone dots */
-  --shadow: #3a2a1a40;
-  --stamp-blend: multiply;
-  --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
-  --sans: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
-  --jp: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --r: 14px;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #14120f;
-  --paper-2: #1c1915;
-  --card: #1a1814;
-  --field: #211e19;
-  --ink: #ede5d7;
-  --ink-2: #b2a796;
-  --ink-3: #7b7164;
-  --line: #2f2a23;
-  --shu: #e2583b;
-  --ok: #86a982;
-  --glow: #231c14;
-  --tone: #ede5d714;
-  --shadow: #00000080;
-  --stamp-blend: normal;
-}
-
-* { box-sizing: border-box; }
-html { background: var(--paper); scrollbar-gutter: stable; } /* no sideways shift when the scrollbar comes and goes */
-body {
-  margin: 0;
-  color: var(--ink);
-  font: 16px/1.55 var(--sans);
-  background: radial-gradient(1100px 560px at 90% -10%, var(--glow) 0%, transparent 62%), var(--paper);
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-  transition: background-color .2s, color .2s;
-}
-/* Screentone, like the dot shading in manga: one corner, fading out. */
-body::before {
-  content: "";
-  position: fixed; top: 0; right: 0; z-index: 0;
-  width: min(520px, 60vw); height: 420px; pointer-events: none;
-  background-image: radial-gradient(var(--tone) 1.15px, transparent 1.35px);
-  background-size: 8px 8px;
-  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, transparent 68%);
-  mask-image: radial-gradient(circle at 100% 0%, #000 0%, transparent 68%);
-}
-
-button { font: inherit; color: inherit; }
-a { color: inherit; }
-strong { font-weight: 650; }
-.jp { font-family: var(--jp); }
-.muted { color: var(--ink-2); }
-
-#app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
-.view:not(.view-guide) { max-width: 1120px; margin: 0 auto; }
-.view:is(.view-session, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; }
-
-/* ---------- header ---------- */
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 22px 0 8px; }
-.brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
-.brand-mark {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
-  background: var(--shu); color: #fff; font: 600 18px/1 var(--serif);
-}
-.brand-word { font: 600 20px/1 var(--serif); letter-spacing: .03em; }
-.top nav { display: flex; align-items: center; gap: 16px; }
-.anki-dot { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
-.anki-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
-.anki-dot.ok i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
-.anki-dot.offline i, .anki-dot.denied i { background: var(--shu); }
-.icon {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
-  background: none; border: 1px solid transparent; color: var(--ink-2); cursor: pointer;
-}
-.icon:hover { border-color: var(--line); color: var(--ink); }
-
-/* ---------- buttons ---------- */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 42px; padding: 0 18px; border-radius: 999px;
-  border: 1px solid var(--ink); background: transparent;
-  font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s, transform .1s;
-}
-.btn:active { transform: translateY(1px); }
-.btn.primary { background: var(--ink); color: var(--paper); }
-.btn.primary:hover { background: color-mix(in srgb, var(--ink) 86%, var(--shu)); }
-.btn.ghost { border-color: var(--line); background: var(--card); }
-.btn.ghost:hover { border-color: var(--ink-2); }
-.btn.sm { min-height: 34px; padding: 0 14px; font-size: 14px; }
-.btn[disabled] { opacity: .45; cursor: not-allowed; }
-.link {
-  background: none; border: 0; padding: 0; cursor: pointer;
-  color: var(--ink-2); font-size: 14px; text-decoration: underline; text-underline-offset: 3px;
-  text-decoration-color: var(--line);
-}
-.link:hover, .link.on { color: var(--ink); text-decoration-color: currentColor; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 2px solid var(--shu); outline-offset: 2px;
-}
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 4px; }
-.row.tight { margin: 0; gap: 16px; }
-.tag {
-  display: inline-block; padding: 1px 8px; border-radius: 6px; margin-left: 8px;
-  font: 600 12px/1.6 var(--jp); letter-spacing: .04em;
-  color: var(--shu); background: color-mix(in srgb, var(--shu) 12%, transparent);
-}
-.tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); font-family: var(--sans); }
-
 /* ---------- hero ---------- */
 .hello { position: relative; padding: 34px 0 24px; }
 .hello .date { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; color: var(--ink-2); font-size: 15px; }
-.ep {
-  font: 600 13px/1 var(--serif); letter-spacing: .12em; color: var(--shu);
-  padding: 5px 8px 4px; border: 1px solid color-mix(in srgb, var(--shu) 45%, transparent); border-radius: 4px;
-}
 .hello h1 {
   margin: 0; font: 600 clamp(30px, 4.4vw, 42px)/1.15 var(--serif);
   letter-spacing: -.005em; text-wrap: balance;
@@ -155,7 +26,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: 0 10px 30px -22px var(--shadow);
 }
 .resume p { margin: 2px 0 0; }
-.label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
 
 .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .choice {
@@ -197,7 +67,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .figures { display: flex; flex-wrap: wrap; gap: 14px 34px; }
 .figures div { display: flex; flex-direction: column; }
 .fig { font: 600 26px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
-.cap { font-size: 12px; color: var(--ink-2); }
 .deck { font-size: 13px; color: var(--ink-3); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .next-up { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 18px 2px 0; padding: 0; font-size: 15px; background: none; border: 0; text-align: left; }
@@ -243,18 +112,12 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .step .skip { font-size: 13px; }
 .step-body { padding: 2px 18px 20px 56px; }
 .step-body p { margin: 10px 0; }
-.hint { color: var(--ink-2); font-size: 15px; }
-.hint em { font-style: normal; font-weight: 600; color: var(--ink); }
 
 .timer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
 .timer [data-timer] { font: 600 32px/1 var(--serif); }
 .timer .of { color: var(--ink-3); font-size: 14px; }
 .timer .tag { margin-left: 0; }
 .timer.over [data-timer] { color: var(--shu); }
-
-.progress { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 14px; }
-.progress span { display: block; height: 100%; background: var(--ink); border-radius: inherit; transition: width .4s; }
-.progress.full span { background: var(--ok); }
 .count { font-size: 15px; font-variant-numeric: tabular-nums; }
 .lesson span { display: block; font-size: 13px; }
 .lesson strong { display: block; font: 600 22px/1.3 var(--serif); margin-top: 2px; }
@@ -266,12 +129,6 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .words small { display: block; font-size: 13px; color: var(--ink-2); }
 .words .romaji { font-size: 13px; }
 
-.input, .field input, .field select {
-  width: 100%; font: inherit; color: var(--ink); background: var(--field);
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 42px;
-}
-.input { margin-top: 6px; }
-
 .session-foot { display: flex; justify-content: center; gap: 24px; margin-top: 26px; }
 .session-foot .link { font-size: 13px; }
 
@@ -282,6 +139,7 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .done-view .ep-line { margin-top: 30px; }
 .done-view .ep { display: inline-block; font-size: 14px; }
 .done-view .btn { margin-top: 28px; min-width: 140px; }
+.done-view .learned { margin-top: 12px; }
 .hanko {
   width: 132px; height: 132px; margin: 0 auto;
   display: grid; place-items: center;
@@ -324,23 +182,9 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 
 /* ---------- level, chapters, roadmap ---------- */
 .status { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
-.lv { display: flex; align-items: center; gap: 12px; }
-.lv .progress { flex: 1; margin: 0; }
-.lv .cap { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lv-n { font: 600 15px/1 var(--serif); white-space: nowrap; }
-.lv-n b { font-size: 24px; }
-.progress.exp span { background: var(--shu); }
 .lv-done { max-width: 340px; margin: 22px auto 0; }
 .lv-done .progress span { animation: fill .9s .7s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes fill { from { width: var(--from); } }
-.chapter-name { margin: 16px 0 0; }
-.chapter-name .jp { font-weight: 650; }
-.chapter-name .no { color: var(--shu); font: 600 14px/1 var(--serif); margin-right: 2px; }
-.goals { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 10px; }
-.goals li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 13px; color: var(--ink-2); }
-.goals .n { font-variant-numeric: tabular-nums; }
-.goals .met .n { color: var(--ok); }
-.goals .progress { grid-column: 1 / -1; height: 5px; margin: 0; }
 
 .road { list-style: none; margin: 0; padding: 0; }
 .road > li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding-bottom: 30px; }
@@ -363,9 +207,6 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 /* Lessons sit at the window's edge and the text in the middle of what's left. */
 .guide-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 30px; }
 .reader-head, .reader-text { width: 100%; max-width: 740px; margin: 0 auto; }
-.pick { width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; line-height: 1.4; color: var(--ink-2); cursor: pointer; }
-.pick:hover { background: var(--paper-2); }
-.pick[aria-current] { background: var(--paper-2); color: var(--ink); font-weight: 650; }
 .lessons { position: sticky; top: 24px; }
 .lessons > summary { cursor: pointer; font: 600 20px/1.4 var(--serif); }
 .lessons > summary .muted { font: 400 13px var(--sans); margin-left: 6px; }
@@ -385,12 +226,6 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .part-words { max-width: 740px; margin: 18px auto 24px; }
 .lessons .mark { font: 600 14px/1.4 var(--serif); color: var(--ok); }
 .lessons .learned .mark { color: var(--shu); }
-
-/* ---------- grammar check ---------- */
-.quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
-.quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
-.quiz mark { background: none; color: var(--shu); }
-.done-view .learned { margin-top: 12px; }
 .pips { display: flex; gap: 4px; margin: 12px 0 18px; }
 .pips i { flex: 1; max-width: 44px; height: 4px; border-radius: 4px; background: var(--line); }
 .pips i.on { background: var(--shu); }
@@ -407,19 +242,16 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .guide li.ja + li.en { color: var(--ink-2); font-size: 15px; margin-bottom: 12px; }
 .guide mark { background: none; color: var(--shu); font-weight: 650; }
 .guide s { opacity: .55; }
-.vocab { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 18px; border-top: 1px solid var(--line); }
-.vocab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.vocab b { font: 600 18px/1.4 var(--jp); }
-.vocab i { font: 400 14px var(--jp); color: var(--ink-2); }
-.vocab span { font-size: 15px; line-height: 1.45; }
-.vocab li > span:only-child { grid-column: 1 / -1; }
-.vocab small { color: var(--ink-3); }
 .guide .scroll { overflow-x: auto; margin: 0 0 18px; }
 .guide table { border-collapse: collapse; font-size: 15px; }
 .guide caption { text-align: left; padding-bottom: 8px; font-weight: 650; }
 .guide th, .guide td { padding: 7px 11px; border: 1px solid var(--line); text-align: left; }
 .guide th { font-weight: 600; background: var(--paper-2); }
-.credit { margin: 26px 0 0; font-size: 12px; color: var(--ink-2); }
+
+/* ---------- grammar check ---------- */
+.quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
+.quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
+.quiz mark { background: none; color: var(--shu); }
 
 /* ---------- words ---------- */
 .saved-head { margin: 34px 0 10px; font: 600 20px var(--serif); }
@@ -430,35 +262,13 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .word-list .jp + .jp { margin-left: 10px; color: var(--ink-2); font-size: 15px; }
 .word-list p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; }
 .word-list button { flex: none; }
-
-/* ---------- word popup ---------- */
-::highlight(lookup) { background-color: color-mix(in srgb, var(--shu) 28%, transparent); }
-.lookup {
-  position: fixed; z-index: 10; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto;
-  padding: 14px 16px 12px; border: 1.5px solid var(--ink); border-radius: 12px;
-  background: var(--field); box-shadow: 0 14px 34px -16px var(--shadow);
-}
-.lookup p { margin: 0; }
-.lookup-word b { font: 600 25px/1.3 var(--jp); }
-.lookup-word span { margin-left: 10px; font: 400 16px var(--jp); color: var(--ink-2); }
-.romaji { font-size: 14px; font-style: italic; color: var(--ink-2); }
 .word-list .romaji { margin-left: 10px; }
-.lookup-how { margin-top: 2px; font-size: 13px; color: var(--shu); }
-.lookup ol { margin: 8px 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.45; }
-.lookup ol li:only-child { list-style: none; margin-left: -20px; }
-.lookup-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lookup-foot small { color: var(--ink-2); }
 
 /* ---------- settings ---------- */
 .settings .group { padding: 22px 0; border-top: 1px solid var(--line); }
 .settings .group:first-child { border-top: 0; padding-top: 0; }
 .settings h2 { margin: 0; font: 600 20px var(--serif); }
-.field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 0; font-size: 14px; color: var(--ink-2); }
-.field-label { flex-basis: 100%; font-size: 14px; color: var(--ink-2); margin-top: 16px; }
 .targets { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.field.small { margin-top: 6px; width: 110px; }
-.check { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-size: 15px; cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: var(--shu); }
 
 /* ---------- wide screens ---------- */
 @media (min-width: 1280px) {

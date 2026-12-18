@@ -13,6 +13,7 @@ npm test      # node --test, no browser needed
 ## Where things go
 
 Everything the browser gets is in `public/`. The code is four layers plus one file that wires them.
+`test/architecture.test.js` fails when an import breaks the rules below.
 
 ```
 public/
@@ -33,11 +34,12 @@ public/
       japanese/   text.js · romaji.js · dates.js · conjugation.js · dictionary.js
     app/          what the user can do: changes state, calls the outside world
       store.js    state, defaults, loading older saves, update/subscribe
-      session.js · grammar.js · anki.js · navigation.js
+      session.js · grammar.js · anki.js · words.js · settings.js · navigation.js
     io/           the outside world, one file per thing
       storage.js (localStorage) · anki.js (AnkiConnect) · data.js (lesson and dictionary files)
     ui/           HTML and browser events
-      render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js · steps.js
+      render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js
+      header.js · reader.js (one part of a lesson) · steps.js (the steps of a session)
       views/      one file per screen
 test/             mirrors public/js/
 tools/            build_guide.py, build_dict.py
@@ -71,12 +73,15 @@ Reuse these before inventing another way.
 - **Store with subscribers.** State changes only through the store. `update(fn)` changes, saves and
   notifies; `main.js` subscribes the renderer. Nothing else calls `save()` or `render()`.
   Renders are batched to one per turn, since each one restarts the animations.
-- **Saving without drawing.** `record(fn)` changes and saves but doesn't notify. Only for the ticking
-  clock and the lookup popup, where a redraw would replace the text the popup is attached to.
+- **Saving without drawing.** `record(fn)` changes and saves but doesn't notify. Only where a redraw would
+  replace what someone is touching: the ticking clock, the lookup popup, the search box (it would interrupt
+  typing Japanese) and the opening and closing of the lesson list.
+- **Scrolling.** `app/` says what's new by setting `ui.scroll`; `ui/render.js` scrolls there after drawing,
+  and only ever up.
 - **Tables instead of `if` chains.** Screens, actions, settings fields and step kinds are each an object
   keyed by id. Adding one means adding an entry, not another branch.
 - **A step is one entry per layer:** its title and timing in `core/session.js`, its `enter`/`leave`/`tick` in
-  `app/session.js`, its body in `ui/steps.js`. Never test `step.id === "…"` anywhere else.
+  `app/session.js`, its body in `STEP_BODIES` in `ui/steps.js`. Never test `step.id === "…"` anywhere else.
 - **Adapters.** Each file in `io/` turns an outside format into ippo's own. AnkiConnect names such as
   `review_count` stay inside `io/anki.js`.
 - **Views are functions that return a string.** They read state and never change it. Clicks go through
@@ -119,22 +124,3 @@ Use plain functions and objects. No classes, base types or event buses unless so
 1. `npm test` passes. New rules in `core/` and `app/` come with a test.
 2. Anything visible was checked in the running app, in light and dark.
 3. `README.md`, `CREDITS.md` and this file still match the folders.
-
----
-
-## Moving to this layout (delete this section when finished)
-
-The layout above is the target. **Today the code is still flat in `public/`**, with most of it in `app.js`.
-Until a file has moved: edit it where it is, put new code in its target folder, and don't
-mix a move with a change in behavior.
-
-One commit per step, with the tests passing and the app opened after each:
-
-1. [x] Folders only: `data/`, `css/`, `js/`. Fix paths in `index.html`, `tools/`, `test/`, `README.md`, `CREDITS.md`.
-2. [x] `test/architecture.test.js`: reads the imports and fails when one breaks the table above.
-3. [x] Extract what is repeated: `ui/html.js`, `ui/components.js`, `ui/gloss.js`, `core/random.js`, `core/japanese/text.js`.
-4. [x] Split `dict.js` into `conjugation.js` and `dictionary.js`; its loading goes to `io/data.js`.
-5. [x] Take the session, bookmark and saved-word rules out of `app.js` into `core/`, with tests.
-6. [x] Add `app/store.js` and `io/storage.js`; replace the `save()` and `render()` calls.
-7. [x] Move the actions to `app/` and turn the step checks into the step tables.
-8. [ ] One file per view, then split `styles.css`. `app.js` is gone and `main.js` is left.

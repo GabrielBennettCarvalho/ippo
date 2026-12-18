@@ -36,10 +36,10 @@ No framework, no build step, no dependencies.
 
 | File | What it does |
 |---|---|
-| `public/js/app.js` | Screens, sessions and saved state (in the browser's localStorage) |
+| `public/js/app/` | What you can do: sessions, reading, settings, and the saved state |
 | `public/js/io/anki.js` | Talks to Anki through AnkiConnect |
 | `public/js/core/japanese/dictionary.js` | Finds the word at a position and undoes conjugations |
-| `public/js/lookup.js` | The word popup |
+| `public/js/ui/lookup.js` | The word popup |
 | `public/js/core/progress.js` | Levels, EXP and roadmap chapters |
 | `public/js/core/session.js` | What each session is made of |
 | `tools/` | Scripts that build `public/data/guide/` and `public/data/dict/` from their sources |

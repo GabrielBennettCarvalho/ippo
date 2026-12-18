@@ -1,0 +1,72 @@
+/* ---------- tokens ---------- */
+:root {
+  color-scheme: light;
+  --paper: #f5f0e6;
+  --paper-2: #ede5d6;
+  --card: #fbf8f2;
+  --field: #fffdf9;
+  --ink: #1e1a16;
+  --ink-2: #5e554b;
+  --ink-3: #998e80;
+  --line: #ded4c3;
+  --shu: #c23b22; /* vermilion, the color of a hanko stamp */
+  --ok: #4d6b4a;
+  --glow: #fff6e6;
+  --tone: #1e1a1622; /* manga screentone dots */
+  --shadow: #3a2a1a40;
+  --stamp-blend: multiply;
+  --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
+  --sans: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+  --jp: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --r: 14px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14120f;
+  --paper-2: #1c1915;
+  --card: #1a1814;
+  --field: #211e19;
+  --ink: #ede5d7;
+  --ink-2: #b2a796;
+  --ink-3: #7b7164;
+  --line: #2f2a23;
+  --shu: #e2583b;
+  --ok: #86a982;
+  --glow: #231c14;
+  --tone: #ede5d714;
+  --shadow: #00000080;
+  --stamp-blend: normal;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); scrollbar-gutter: stable; } /* no sideways shift when the scrollbar comes and goes */
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+  background: radial-gradient(1100px 560px at 90% -10%, var(--glow) 0%, transparent 62%), var(--paper);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .2s, color .2s;
+}
+/* Screentone, like the dot shading in manga: one corner, fading out. */
+body::before {
+  content: "";
+  position: fixed; top: 0; right: 0; z-index: 0;
+  width: min(520px, 60vw); height: 420px; pointer-events: none;
+  background-image: radial-gradient(var(--tone) 1.15px, transparent 1.35px);
+  background-size: 8px 8px;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle at 100% 0%, #000 0%, transparent 68%);
+}
+
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+strong { font-weight: 650; }
+.jp { font-family: var(--jp); }
+.muted { color: var(--ink-2); }
+
+#app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
+.view:not(.view-guide) { max-width: 1120px; margin: 0 auto; }
+.view:is(.view-session, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; }

@@ -40,3 +40,7 @@ test("no import cycles", () => {
   };
   for (const file of files) visit(file, []);
 });
+
+test("main.js is the only file outside the layers", () => {
+  assert.deepEqual(files.filter((f) => layerOf(f) === "top"), ["js/main.js"]);
+});

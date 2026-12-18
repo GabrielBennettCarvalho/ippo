@@ -94,6 +94,12 @@ export const lessonsToCheck = (lessons, readCount, checks, today) =>
 /** Every day you studied is an episode. */
 export const episodes = (days) => Object.values(days).filter((d) => d.sessions?.length).length;
 
+/** Whether a day ("2026-12-18") has its stamp. */
+export const isStamped = (days, day) => Boolean(days[day]?.sessions.length);
+
+/** The number of the episode you're in: today's, or the next one while today isn't stamped. */
+export const episodeNow = (days, today) => episodes(days) + (isStamped(days, today) ? 0 : 1);
+
 export const statusOf = (state, lessons, i) => lessonStatus(lessons[i], i < state.grammarIndex, state.checks[i]);
 export const learnedCount = (state, lessons) => lessons.filter((_, i) => statusOf(state, lessons, i) === "learned").length;
 
