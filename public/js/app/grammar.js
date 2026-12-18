@@ -1,8 +1,9 @@
 // Reading the guide, and the test that comes after a lesson.
 import { LESSONS } from "../../data/guide/index.js";
 import { choose, isOver, newCheck, nextQuestion, recordCheck } from "../core/check.js";
-import { lessonsToCheck } from "../core/progress.js";
-import { bookmark, isPastEnd, moveBookmark, opening, settle } from "../core/reading.js";
+import { withoutCelebrating } from "../core/milestones.js";
+import { kanaOf, lessonsToCheck } from "../core/progress.js";
+import { bookmark, isPastEnd, moveBookmark, opening, settle, skipKnown } from "../core/reading.js";
 import { dateKey } from "../core/session.js";
 
 const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
@@ -26,7 +27,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
 
   /** Waits for the lesson first, so the old text stays until the new one is there. */
   async function turnTo(place) {
-    const next = settle(place, LESSONS);
+    const next = settle(place, LESSONS, state.already);
     wanted = next;
     await load(next.lesson);
     if (wanted !== next) return; // you went elsewhere meanwhile
@@ -40,7 +41,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
 
   /** A part you've read only counts at the bookmark, so leafing through old lessons doesn't. */
   const isNew = ({ lesson, part }) => lesson === state.grammarIndex && part === state.grammarPart;
-  const isDue = (lesson) => lessonsToCheck(LESSONS, lesson + 1, state.checks, dateKey(now())).includes(lesson);
+  const isDue = (lesson) => lessonsToCheck(LESSONS, lesson + 1, state.checks, dateKey(now()), state.already).includes(lesson);
 
   function turnPage(by) {
     const read = here();
@@ -97,7 +98,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
   async function start() {
     const session = state.current;
     if (session.toCheck) return; // already under way before a reload
-    const line = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, session.date).slice(0, REVIEWS_PER_SESSION);
+    const line = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, session.date, state.already).slice(0, REVIEWS_PER_SESSION);
     update(() => (session.toCheck = line));
     const next = await nextCheck(line);
     if (state.current !== session) return; // the session ended meanwhile
@@ -153,8 +154,29 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
     update(() => (state.today.check = fresh ?? { lesson, failed: true }));
   }
 
+  /** "I already know this", for hiragana or katakana. Taking it back brings the lesson's test back. */
+  function setKnown(script, isKnown) {
+    const lesson = LESSONS.findIndex((l) => kanaOf(l) === script);
+    const others = state.already.filter((i) => i !== lesson);
+    update(() =>
+      withoutCelebrating(state, LESSONS, () => {
+        state.already = isKnown ? [...others, lesson] : others;
+        skipKnown(state);
+      }),
+    );
+    if (isKnown) today.without(lesson);
+  }
+
   return {
     start,
+    setKnown,
+    /** The same, said from the lesson or its test: on to what comes next. */
+    skipKana(script) {
+      const { lesson } = here();
+      setKnown(script, true);
+      if (ui.view === "check") go("home");
+      else turnTo({ lesson, part: LESSONS[lesson].parts });
+    },
     ask,
     again,
     next,

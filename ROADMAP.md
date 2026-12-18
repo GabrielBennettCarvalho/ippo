@@ -13,12 +13,13 @@ level, then native material, and speaking last, starting with shadowing.
 - Practice should build confidence. It uses words you already know.
 - Every screen says what to do next in plain words.
 
-## 1. A plan with milestones
+## 1. Reading and listening at your level
 
-- Know from the start what you're in for: what each chapter lets you do, and about how long it takes at
-  your own pace.
-- Smaller milestones between chapters to look forward to.
-- Today's plan comes from it, so the list always leads to the next milestone.
+Understanding comes first in the plan, and so far ippo only has single sentences for it.
+
+- Short things to read and listen to, made of words you mostly know.
+- **?** Where they come from. The texts need a license that lets ippo use them, or ippo links to them.
+- **?** How they get onto today's plan.
 
 ## 2. Tutor
 

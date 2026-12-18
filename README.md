@@ -13,12 +13,13 @@ What else it does:
 
 - It has all of Tae Kim's grammar guide, cut into short parts. After a lesson comes a short test:
   the first time you pick the right sentence, the next time you say it yourself. Pass it on two different
-  days and the lesson counts as learned.
+  days and the lesson counts as learned. The Tests screen has all of them, to take whenever you like.
 - Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or type it in
   the box at the top. You can save words to a list.
 - The sentences come from Anki cards you know, with their recorded voice. At first you only repeat them.
   Later chapters have you say them from memory, change them, and then make your own.
-- You earn levels for time, and clear the chapters of a roadmap with words, grammar and days.
+- You earn levels for time, and clear the chapters of a roadmap with words, grammar and days. There are
+  milestones on the way, and after a week of use ippo estimates when you'll reach them at your own pace.
 
 ## Running it
 

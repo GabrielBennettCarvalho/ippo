@@ -14,8 +14,11 @@ export const DEFAULTS = {
   grammarIndex: 0, // lessons finished, so also the lesson you're on
   grammarPart: 0, // bookmark inside that lesson
   checks: {}, // lesson number → the days its questions went well
+  already: [], // lessons you said you know: hiragana and katakana
   known: 0, // cards you know well in the deck, as of the last time Anki was open
+  knownOn: {}, // "2026-12-18": how many that were, to see your pace
   chapter: 0, // roadmap chapters cleared so far; never goes back down
+  reached: [], // milestones celebrated; null in a save from before there were any
   saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
   lookedUp: false,
   days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
@@ -34,6 +37,7 @@ function complete(saved, today) {
       ...saved.settings,
       targets: { ...defaults.settings.targets, ...saved.settings?.targets },
     },
+    reached: saved.reached ?? (Object.keys(saved.days ?? {}).length ? null : []),
     current: restoreSession(saved.current, today),
     today: restoreRun(saved.today, today),
   };

@@ -22,6 +22,7 @@
   /* A schoolbook font: its characters look the way you write them. Latin letters and numbers stay in the sans. */
   --jp: "Segoe UI Variable Text", "Segoe UI", "UD Digi Kyokasho NP", "Klee One", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --r: 14px;
+  --page: clamp(1280px, 60vw, 1480px); /* the main page and the bar on top */
 }
 
 :root[data-theme="dark"] {
@@ -74,4 +75,6 @@ strong { font-weight: 650; }
 
 #app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
 .view:is(.view-session, .view-check, .view-speak, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; margin: 0 auto; }
-.view-home { max-width: 1640px; margin: 0 auto; }
+/* Wide enough to use the window, narrow enough to stay one page. The bar on top lines up with it. */
+.view-home { max-width: var(--page); margin: 0 auto; }
+.view-tests { max-width: 1040px; margin: 0 auto; }

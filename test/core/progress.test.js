@@ -17,7 +17,7 @@ test("a chapter needs all of its goals", () => {
 });
 
 test("progress never shows more than the goal", () => {
-  assert.deepEqual(goalsOf(0, { words: 158 })[0], { name: "words you know well", now: 100, need: 100, done: true });
+  assert.deepEqual(goalsOf(0, { words: 158 })[0], { kind: "words", name: "words you know well", now: 100, need: 100, done: true });
 });
 
 test("older sessions without EXP still count", () => {
@@ -36,6 +36,7 @@ test("a lesson is learned after its questions go well on two days", () => {
   const lesson = { examples: 6 };
   assert.equal(lessonStatus(lesson, false), "new");
   assert.equal(lessonStatus(lesson, true), "read");
+  assert.equal(lessonStatus(lesson, false, ["2026-12-18"]), "passed"); // tested without reading it
   assert.equal(lessonStatus(lesson, true, ["2026-12-18"]), "passed");
   assert.equal(lessonStatus(lesson, true, ["2026-12-18", "2026-12-19"]), "learned");
   assert.equal(lessonStatus({ examples: 0 }, true), "learned"); // nothing to ask

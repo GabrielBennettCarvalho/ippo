@@ -1,11 +1,11 @@
 // One part of a lesson, on the grammar screen and in a session.
 import { LESSONS } from "../../data/guide/index.js";
 import { readingAt } from "../app/grammar.js";
-import { hasTest } from "../core/progress.js";
+import { hasTest, kanaOf } from "../core/progress.js";
 import { todaysRun } from "../app/today.js";
 import { dateKey } from "../core/session.js";
 import { hasOpen } from "../core/today.js";
-import { button, outsideLink } from "./components.js";
+import { button, knowsKana, outsideLink } from "./components.js";
 import { esc } from "./html.js";
 
 export function reader(store) {
@@ -17,7 +17,7 @@ export function reader(store) {
   const onList = !inSession && part + 1 < parts && lesson === state.grammarIndex && part === state.grammarPart && hasOpen(todaysRun(store, dateKey(new Date())), "read");
   const data = ui.lessons[lesson];
   const head = `
-    <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong></p>
+    <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong>${!inSession && hasTest(LESSONS[lesson]) ? `<button class="link" data-action="ask" data-i="${lesson}">Take the test</button>` : ""}</p>
     <div class="pips" role="img" aria-label="Part ${part + 1} of ${parts}">${Array.from({ length: parts }, (_, i) => `<i class="${i <= part ? "on" : ""}"></i>`).join("")}</div>`;
   if (!data) return `<article class="reader">${head}<p class="muted">…</p></article>`;
   if (data === "failed")
@@ -43,6 +43,7 @@ export function reader(store) {
         ${onList ? button("read-done", "Done, back to the plan") : ""}
         ${button("read-next", last ? (hasTest(LESSONS[lesson]) ? "Take the test" : "Finish lesson") : "Next part", onList ? "ghost" : "primary")}
         ${inSession ? button("read-stop", "Stop here for today", "ghost") : ""}
+        ${!inSession && kanaOf(LESSONS[lesson]) && !state.already.includes(lesson) ? knowsKana(kanaOf(LESSONS[lesson])) : ""}
         ${part > 0 ? `<button class="link" data-action="read-back">Previous part</button>` : ""}
       </div>
       <p class="credit">From ${outsideLink("https://guidetojapanese.org/learn/grammar", "Tae Kim's Guide to Learning Japanese")},

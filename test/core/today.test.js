@@ -24,6 +24,9 @@ test("after a session's stamp there's no minimum, only more", () => {
   const run = newRun(state, lessons, DAY, anki);
   settleRun(state, run, lessons, anki, 0);
   assert.deepEqual(run.items, [{ id: "anki", goal: 10, done: false, extra: true }]);
+  const later = newRun(state, lessons, DAY, anki);
+  settleRun(state, later, lessons, { reviewed: 55, left: 94 }, 0);
+  assert.equal(later.items[0].goal, 65); // ten more, not the ten long done
   assert.equal(state.days[DAY].sessions.length, 1);
 });
 

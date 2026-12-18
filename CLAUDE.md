@@ -28,6 +28,7 @@ public/
       today.js    today's plan: what's on the list, its clock, when it earns the stamp
       session.js  recipes, steps, the step clock, what a session earns
       progress.js levels, chapters, when a lesson counts as learned
+      milestones.js  the stops between chapters, your pace, when you'll get there
       reading.js  the bookmark in the guide
       check.js    the test after a lesson
       choices.js  multiple choice
@@ -42,7 +43,7 @@ public/
     ui/           HTML and browser events
       render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js
       header.js · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
-      speaking.js (one sentence to say) · today.js (today's list) · calendar.js
+      speaking.js (one sentence to say) · tests.js (a test in a list) · today.js (today's list) · calendar.js
       views/      one file per screen
 test/             mirrors public/js/
 tools/            build_guide.py, build_dict.py

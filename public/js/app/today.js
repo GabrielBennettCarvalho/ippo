@@ -1,7 +1,7 @@
 // Keeps up with today's plan. Nothing has to be started: reading, speaking, tests and Anki all count by themselves.
 import { LESSONS } from "../../data/guide/index.js";
 import { dateKey, stopClock } from "../core/session.js";
-import { activeItem, hasOpen, isEarned, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../core/today.js";
+import { activeItem, dropCheck, hasOpen, isEarned, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../core/today.js";
 
 const SAVE_CLOCK_EVERY = 10_000; // ms
 const NOTICE_EVERY = 5_000; // ms; a moving mouse would otherwise save all the time
@@ -47,6 +47,8 @@ export function createToday({ state, ui, now, update, record }, { anki, go }) {
       }),
     tick: (i) => today.did(todaysRun({ state, ui }, dateKey(now())).items[i].id),
     swap: () => change((run) => swapExtra(run, state, LESSONS, ankiToday(ui))),
+    /** A lesson that doesn't need its test any more. */
+    without: (lesson) => begun() && change((run) => dropCheck(run, lesson, state, LESSONS, ankiToday(ui))),
     /** The finish screen, if there's something new to show on it. */
     celebrate() {
       const run = begun();

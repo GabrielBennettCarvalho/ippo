@@ -31,7 +31,7 @@ export function header(store) {
       ${ui.view === "words" ? "" : find(store)}
       ${state.today?.runningSince && !["home", "session"].includes(ui.view) ? `<button class="run-chip" data-action="to-list" aria-label="Back to today's list">${runClock(state.today)}</button>` : ""}
       <nav>
-        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("words", "Words")}${link("settings", "Settings")}
+        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("tests", "Tests")}${link("words", "Words")}${link("settings", "Settings")}
         <span class="anki-dot ${a}" title="${label}" role="status" aria-label="${label}"><i></i>Anki</span>
         <button class="icon" data-action="theme" aria-label="${dark ? "Switch to light mode" : "Switch to dark mode"}" title="${dark ? "Light mode" : "Dark mode"}">${dark ? ICONS.sun : ICONS.moon}</button>
       </nav>

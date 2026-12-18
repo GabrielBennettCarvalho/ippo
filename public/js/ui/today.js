@@ -1,7 +1,6 @@
 // Today's plan on the home page: what each kind of thing on it is called and what its button does.
 import { LESSONS } from "../../data/guide/index.js";
 import { hasTest } from "../core/progress.js";
-import { minimumOf } from "../core/today.js";
 import { elapsed } from "../core/session.js";
 import { bookmark } from "../core/reading.js";
 import { outsideLink, textButton } from "./components.js";
@@ -71,7 +70,9 @@ export function justDo(store, run) {
 }
 
 export function plan(store, run, stamped) {
-  const extras = run.items.filter((i) => i.extra);
+  const list = run.items.filter((i) => !i.extra || i.done);
+  const extras = run.items.filter((i) => i.extra && !i.done);
+  const minutes = Math.round(elapsed(run, Date.now()) / 60);
   const row = (item) => {
     const { title, note, action, byHand } = ITEMS[item.id];
     const todo = !item.done && action?.(store, item);
@@ -85,11 +86,10 @@ export function plan(store, run, stamped) {
         ${todo ? `<button class="btn ghost sm" ${attributes(todo)}>${todo[0]}</button>` : ""}
       </li>`;
   };
-  const minimum = minimumOf(run);
   return `
     <section class="plan">
-      <header><h2>${stamped ? "Done for today" : "Today's plan"}</h2>${run.elapsed || run.runningSince ? runClock(run) : ""}</header>
-      ${minimum.length ? `<ol>${minimum.map(row).join("")}</ol>` : ""}
+      <header><h2>${stamped ? "Done for today" : "Today's plan"}</h2>${minutes ? `<span class="muted">${minutes} min</span>` : ""}</header>
+      ${list.length ? `<ol>${list.map(row).join("")}</ol>` : ""}
       ${extras.length ? `<h3>Extra, if you want</h3><ol>${extras.map(row).join("")}</ol>` : ""}
     </section>`;
 }

@@ -3,9 +3,8 @@ import { readingAt } from "../../app/grammar.js";
 import { learnedCount, statusOf } from "../../core/progress.js";
 import { esc } from "../html.js";
 import { reader } from "../reader.js";
+import { statusMark } from "../tests.js";
 
-// △ is how a half-right answer is marked in Japan.
-const MARKS = { learned: ["済", "learned"], passed: ["✓", "test passed once"], read: ["△", "read, test still to pass"], new: ["", ""] };
 
 function lessonList(store) {
   const { state, ui } = store;
@@ -14,9 +13,8 @@ function lessonList(store) {
   const sections = [...new Set(LESSONS.map((l) => l.chapter))];
   const item = (l, i) => {
     const status = statusOf(state, LESSONS, i);
-    const [mark, name] = MARKS[status];
     return `<li><button class="pick ${status}" ${i === at ? 'aria-current="true"' : ""} data-action="open-lesson" data-i="${i}">
-      <span class="mark" ${name ? `title="${name}" role="img" aria-label="${name}"` : ""}>${mark}</span><span>${esc(l.title)}</span></button></li>`;
+      ${statusMark(status)}<span>${esc(l.title)}</span></button></li>`;
   };
   return `
     <details class="lessons" ${ui.lessonsOpen ? "open" : ""}>

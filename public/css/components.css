@@ -1,5 +1,5 @@
 /* ---------- header ---------- */
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; max-width: 1640px; margin: 0 auto; padding: 18px 0 8px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; max-width: var(--page); margin: 0 auto; padding: 18px 0 8px; }
 .brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;

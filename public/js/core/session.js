@@ -1,5 +1,6 @@
 // A study session: what it's made of, its clock, and what finishing it earns.
 import { withoutOldCheck } from "./check.js";
+import { newMilestones, rememberMilestones } from "./milestones.js";
 import { cleared, episodes, levelFor, totalExp } from "./progress.js";
 
 // Minutes are a guide, not a rule; each one finished is 1 EXP.
@@ -81,10 +82,12 @@ export function stampSession(state, lessons) {
   return tell(state, lessons, { exp, learned: session.learned ?? [], firstToday: day.sessions.length === 1 });
 }
 
-/** For the finish screen: what the EXP just added to the days did to level and chapter. */
+/** For the finish screen: what the EXP just added to the days did to level and chapter, and any milestone reached. */
 export function tell(state, lessons, { exp, learned, firstToday }) {
   const total = totalExp(state.days);
   const { chapter } = state;
+  const milestones = newMilestones(state, lessons).map((m) => m.name);
+  rememberMilestones(state, lessons);
   state.chapter = cleared(state, lessons);
   return {
     exp,
@@ -94,5 +97,6 @@ export function tell(state, lessons, { exp, learned, firstToday }) {
     firstToday,
     episode: episodes(state.days),
     learned,
+    milestones,
   };
 }

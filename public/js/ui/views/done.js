@@ -12,7 +12,7 @@ export function doneView(store) {
   const up = l.to.level > l.from.level;
   const chapter = l.clearedChapter === null ? null : CHAPTERS[l.clearedChapter];
   const next = chapter && CHAPTERS[l.clearedChapter + 1];
-  const big = up || chapter;
+  const big = up || chapter || l.milestones.length > 0;
   return `
     <section class="done-view ${big ? "big-day" : ""}">
       ${big ? `<div class="burst" aria-hidden="true"></div>` : ""}
@@ -27,6 +27,7 @@ export function doneView(store) {
             ? `<p class="banner"><span class="jp">レベルアップ！</span></p>`
             : ""
       }
+      ${l.milestones.map((name) => `<p class="learned"><span class="tag">Milestone</span> ${name}</p>`).join("")}
       ${l.learned.map((i) => `<p class="learned"><span class="tag ok">Learned</span> ${esc(LESSONS[i].title)}</p>`).join("")}
       <div class="lv lv-done">
         <span class="lv-n">Lv. <b>${l.to.level}</b></span>

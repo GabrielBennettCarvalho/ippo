@@ -12,6 +12,7 @@ import { roadmapView } from "./views/roadmap.js";
 import { sessionView } from "./views/session.js";
 import { speakView } from "./views/speak.js";
 import { settingsView } from "./views/settings.js";
+import { testsView } from "./views/tests.js";
 import { resultsList, wordsView } from "./views/words.js";
 
 const VIEWS = {
@@ -19,6 +20,7 @@ const VIEWS = {
   session: sessionView,
   check: checkView,
   speak: speakView,
+  tests: testsView,
   done: doneView,
   roadmap: roadmapView,
   guide: guideView,

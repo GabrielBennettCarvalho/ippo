@@ -1,4 +1,5 @@
 import { LESSONS } from "../../../data/guide/index.js";
+import { kanaOf } from "../../core/progress.js";
 import { LENGTHS } from "../../core/session.js";
 import { esc } from "../html.js";
 
@@ -33,6 +34,9 @@ export function settingsView({ state, ui }) {
       </div>
       <div class="group">
         <h2>Kana</h2>
+        ${["hiragana", "katakana"]
+          .map((script) => `<label class="check"><input type="checkbox" name="${script}" ${state.already.some((i) => kanaOf(LESSONS[i]) === script) ? "checked" : ""}> I already know ${script}</label>`)
+          .join("")}
         <label class="check"><input type="checkbox" name="kanaMode" ${s.kanaMode ? "checked" : ""}> Drill kana instead of grammar</label>
         <label class="check"><input type="checkbox" name="romaji" ${s.romaji ? "checked" : ""}> Show romaji under readings</label>
         <label class="field"><span>Kana drill link</span><input type="url" name="kanaUrl" value="${esc(s.kanaUrl)}"></label>

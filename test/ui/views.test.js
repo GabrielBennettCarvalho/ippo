@@ -14,6 +14,7 @@ import { roadmapView } from "../../public/js/ui/views/roadmap.js";
 import { sessionView } from "../../public/js/ui/views/session.js";
 import { settingsView } from "../../public/js/ui/views/settings.js";
 import { speakView } from "../../public/js/ui/views/speak.js";
+import { testsView } from "../../public/js/ui/views/tests.js";
 import { wordsView } from "../../public/js/ui/views/words.js";
 import { STEP_BODIES } from "../../public/js/ui/steps.js";
 
@@ -30,11 +31,11 @@ function filled() {
   Object.assign(ui, { query: "cat", results: [cat] });
   ui.speaking = { cards: [{ ...cat, sentence: "猫だ。", target: "猫", kana: "ねこだ。", translation: "It's a cat.", audio: "a.mp3", options: ["It's a cat.", "It's a dog."], right: 0, picked: null }], at: 0, shown: true };
   const level = { level: 1, into: 0, need: 40 };
-  ui.last = { exp: 60, from: level, to: { ...level, level: 2 }, clearedChapter: 0, firstToday: true, episode: 1, learned: [5] };
+  ui.last = { exp: 60, from: level, to: { ...level, level: 2 }, clearedChapter: 0, firstToday: true, episode: 1, learned: [5], milestones: ["Ask questions"] };
   return store;
 }
 
-const views = { homeView, checkView, speakView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
+const views = { homeView, checkView, speakView, testsView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
 const check = (html) => assert.doesNotMatch(html, /undefined|NaN|\[object/);
 
 test("every screen draws, filled in and on the first day", () => {
@@ -58,6 +59,17 @@ test("every step has something to show", () => {
         asking.state.current.check = { lesson: 5, questions, at, shown, picked: shown ? 1 : null, missed };
         check(STEP_BODIES.grammar(asking));
       }
+});
+
+test("the roadmap draws with a pace to go by", () => {
+  const store = filled();
+  const ago = (n) => dateKey(new Date(Date.now() - n * 86_400_000));
+  Object.assign(store.state, { known: 73, knownOn: { [ago(10)]: 60 }, days: { [ago(10)]: { sessions: [{ length: 10, exp: 10 }] } } });
+  check(homeView(store));
+  assert.match(roadmapView(store), /No estimate yet: no lesson learned/);
+  store.state.checks = Object.fromEntries([1, 2].map((i) => [i, [ago(3), ago(2)]]));
+  check(roadmapView(store));
+  assert.match(roadmapView(store), /Done in about \d+ /);
 });
 
 test("today's list draws at every point, with and without Anki", () => {

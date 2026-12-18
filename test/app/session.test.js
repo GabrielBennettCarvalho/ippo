@@ -57,6 +57,7 @@ test("a whole session: Anki, an older lesson's test, reading, speaking, stamp", 
   app.session.finishStep("done");
   await settled();
   assert.deepEqual([state.settings.deck, state.known, state.current.steps[0].elapsed], ["Kaishi", 73, 90]);
+  assert.deepEqual(state.knownOn, { "2026-12-18": 73 });
 
   assert.deepEqual([state.current.check.lesson, state.current.check.questions[0].options], [4, undefined]); // say it this time
   await app.takeTest();
@@ -194,4 +195,23 @@ test("speaking goes on for as long as you like", async () => {
   app.navigation.go("speak");
   await settled();
   assert.equal(app.ui.speaking.cards.length, 3);
+});
+
+test("saying you know hiragana: no lesson, no test, no fuss, and it can be taken back", async () => {
+  const app = ippo({ grammarIndex: 2, grammarPart: 0, checks: {} }); // hiragana read, its test still to pass
+  const { state, ui, grammar } = app;
+  app.today.begin();
+  assert.deepEqual(state.today.items[1], { id: "check", lesson: 1, done: false });
+  grammar.setKnown("hiragana", true);
+  assert.deepEqual([state.already, state.today.items[1]], [[1], { id: "read", done: false }]);
+
+  app.navigation.go("guide"); // at katakana
+  grammar.skipKana("katakana");
+  await settled();
+  assert.deepEqual([ui.guide.lesson, state.grammarIndex, state.reached.includes("lessons-3")], [3, 3, true]);
+
+  grammar.setKnown("hiragana", false);
+  assert.deepEqual([state.already, state.grammarIndex], [[2], 3]);
+  assert.equal(await grammar.ask(1), undefined);
+  assert.equal(ui.view, "check");
 });

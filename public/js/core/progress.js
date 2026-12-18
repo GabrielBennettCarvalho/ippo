@@ -39,9 +39,9 @@ const GOAL_NAMES = { words: "words you know well", lessons: "grammar lessons lea
 
 /** The goals of a chapter with how far along each one is. */
 export const goalsOf = (chapter, have) =>
-  Object.entries(CHAPTERS[chapter].goals).map(([id, need]) => {
-    const now = Math.min(have[id] ?? 0, need);
-    return { name: GOAL_NAMES[id], now, need, done: now >= need };
+  Object.entries(CHAPTERS[chapter].goals).map(([kind, need]) => {
+    const now = Math.min(have[kind] ?? 0, need);
+    return { kind, name: GOAL_NAMES[kind], now, need, done: now >= need };
   });
 
 const isCleared = (chapter, have) => goalsOf(chapter, have).every((g) => g.done);
@@ -83,17 +83,17 @@ export const hasTest = (lesson) => lesson.examples >= QUESTIONS || kanaOf(lesson
 
 /**
  * Where a lesson stands: "new", "read" (not tested yet), "passed" (once) or "learned" (on two days).
- * passed: the days its test went well.
+ * A test can be taken without reading the lesson. passed: the days it went well.
  */
 export function lessonStatus(lesson, isRead, passed = []) {
+  if (passed.length) return passed.length >= DAYS_TO_LEARN ? "learned" : "passed";
   if (!isRead) return "new";
-  if (!hasTest(lesson) || passed.length >= DAYS_TO_LEARN) return "learned";
-  return passed.length ? "passed" : "read";
+  return hasTest(lesson) ? "read" : "learned";
 }
 
-/** Read lessons still to be learned, oldest first, leaving out any passed today. */
-export const lessonsToCheck = (lessons, readCount, checks, today) =>
-  lessons.flatMap((l, i) => (["read", "passed"].includes(lessonStatus(l, i < readCount, checks[i])) && !checks[i]?.includes(today) ? [i] : []));
+/** Read lessons still to be learned, oldest first, leaving out any passed today or known already. */
+export const lessonsToCheck = (lessons, readCount, checks, today, already = []) =>
+  lessons.flatMap((l, i) => (!already.includes(i) && ["read", "passed"].includes(lessonStatus(l, i < readCount, checks[i])) && !checks[i]?.includes(today) ? [i] : []));
 
 /* ---------- where you stand, from the saved state ---------- */
 
@@ -106,7 +106,8 @@ export const isStamped = (days, day) => Boolean(days[day]?.sessions.length);
 /** The number of the episode you're in: today's, or the next one while today isn't stamped. */
 export const episodeNow = (days, today) => episodes(days) + (isStamped(days, today) ? 0 : 1);
 
-export const statusOf = (state, lessons, i) => lessonStatus(lessons[i], i < state.grammarIndex, state.checks[i]);
+export const statusOf = (state, lessons, i) =>
+  state.already?.includes(i) ? "learned" : lessonStatus(lessons[i], i < state.grammarIndex, state.checks[i]);
 export const learnedCount = (state, lessons) => lessons.filter((_, i) => statusOf(state, lessons, i) === "learned").length;
 
 export const standing = (state, lessons) => ({

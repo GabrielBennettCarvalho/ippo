@@ -1,4 +1,5 @@
 // What ippo knows about your deck, and asking Anki for it.
+import { dateKey } from "../core/session.js";
 
 /** The chosen deck if Anki still has it, else the only real one there is. */
 function likelyDeck(chosen, decks) {
@@ -8,14 +9,17 @@ function likelyDeck(chosen, decks) {
 }
 
 /** cards: io/anki.js */
-export function createAnki({ state, ui, update }, cards) {
+export function createAnki({ state, ui, now, update }, cards) {
   /** Kept, so the roadmap still shows it when Anki is closed. */
   async function countKnown() {
     const { deck } = state.settings;
     if (!deck) return;
     try {
       const known = await cards.knownCards(deck);
-      update(() => (state.known = known));
+      update(() => {
+        state.known = known;
+        state.knownOn[dateKey(now())] = known;
+      });
     } catch {}
   }
 

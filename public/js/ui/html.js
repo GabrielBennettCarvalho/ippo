@@ -5,6 +5,14 @@ export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]
 
 export const num = (n) => Number(n).toLocaleString("en-US");
 
+/** A number of days the way you'd say it. */
+export function aboutDays(days) {
+  const about = (n, unit) => `about ${n} ${unit}${n === 1 ? "" : "s"}`;
+  if (days < 14) return about(days, "day");
+  if (days < 60) return about(Math.round(days / 7), "week");
+  return days < 548 ? about(Math.round(days / 30.4), "month") : about(Math.round(days / 365), "year");
+}
+
 /** Seconds as 09:05. */
 export function clock(seconds) {
   const s = Math.max(0, Math.floor(seconds));

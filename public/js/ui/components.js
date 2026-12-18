@@ -7,6 +7,9 @@ export const button = (action, label, look = "primary") => `<button class="btn $
 
 export const textButton = (action, label) => `<button class="link" data-action="${action}">${label}</button>`;
 
+/** script: "hiragana" or "katakana" */
+export const knowsKana = (script) => `<button class="link" data-action="know-kana" data-script="${script}">I already know ${script}</button>`;
+
 export const progressBar = (percent, look = "") => `<div class="progress ${look}"><span style="width:${percent}%"></span></div>`;
 
 export const outsideLink = (url, text, look = "") =>

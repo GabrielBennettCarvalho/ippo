@@ -12,9 +12,18 @@ export const opening = (state, lesson) => ({ lesson, part: lesson === state.gram
 /** Whether a place lies after the last part of its lesson. */
 export const isPastEnd = ({ lesson, part }, lessons) => part >= lessons[lesson].parts;
 
+/** The first lesson from here on that you didn't say you know already. */
+const notKnown = (lesson, already = []) => (already.includes(lesson) ? notKnown(lesson + 1, already) : lesson);
+
 /** Past a lesson's last part comes the next lesson. The guide's last lesson starts over. */
-export const settle = (place, lessons) =>
-  isPastEnd(place, lessons) ? { lesson: Math.min(place.lesson + 1, lessons.length - 1), part: 0 } : place;
+export const settle = (place, lessons, already) =>
+  isPastEnd(place, lessons) ? { lesson: Math.min(notKnown(place.lesson + 1, already), lessons.length - 1), part: 0 } : place;
+
+/** Moves the bookmark past lessons you know already. */
+export function skipKnown(state) {
+  const lesson = notKnown(state.grammarIndex, state.already);
+  if (lesson !== state.grammarIndex) Object.assign(state, { grammarIndex: lesson, grammarPart: 0 });
+}
 
 /** Takes the bookmark along to a place in its own lesson. Reading elsewhere leaves it alone. */
 export function moveBookmark(state, place, lessons) {
@@ -22,6 +31,7 @@ export function moveBookmark(state, place, lessons) {
   if (isPastEnd(place, lessons)) {
     state.grammarIndex++;
     state.grammarPart = 0;
+    skipKnown(state);
   } else state.grammarPart = place.part;
 }
 

@@ -21,6 +21,11 @@ test("an older save keeps what it had and gains what it lacked", () => {
   assert.deepEqual([state.settings.targets, state.settings.romaji, state.checks], [{ 10: 25, 30: 60, 60: 100 }, true, {}]);
 });
 
+test("milestones: a new start celebrates all of them, an older save only what's to come", () => {
+  assert.deepEqual(createStore(memory({}), now).state.reached, []);
+  assert.equal(createStore(memory({ days: { "2026-12-16": { sessions: [{ length: 30 }] } } }), now).state.reached, null);
+});
+
 test("every change is saved, and several in one turn are drawn once", async () => {
   const storage = memory({});
   const store = createStore(storage, now);

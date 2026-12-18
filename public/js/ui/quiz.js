@@ -2,7 +2,7 @@
 import { LESSONS } from "../../data/guide/index.js";
 import { isOver } from "../core/check.js";
 import { kanaOf, statusOf } from "../core/progress.js";
-import { button, textButton } from "./components.js";
+import { button, knowsKana, textButton } from "./components.js";
 import { esc } from "./html.js";
 
 /** Options to pick from. Once picked, the right one shows, and the wrong one if that was yours. */
@@ -45,7 +45,7 @@ export function quiz(state, check) {
         q.options
           ? `<p class="${isKana ? "big-kana jp" : "ask"}">${isKana ? q.ask : `Which one means this?<br>${esc(q.ask)}`}</p>
              ${optionList("choose", q, shown ? picked : null)}
-             <div class="row">${shown ? button("next-question", last ? "See how it went" : "Next") : textButton("leave-check", "Later")}</div>`
+             <div class="row">${shown ? button("next-question", last ? "See how it went" : "Next") : textButton("leave-check", "Later")}${isKana && state.current?.check !== check ? knowsKana(isKana) : ""}</div>`
           : `<p class="ask">${esc(q.ask)}</p>
              ${
                shown

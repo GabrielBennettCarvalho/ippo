@@ -2,6 +2,7 @@
 // Whatever you do counts, on the list or not. Once the list is finished it keeps suggesting one more thing.
 // A run is the day's list with its clock: { date, items, did, elapsed, runningSince, … }.
 import { withoutOldCheck } from "./check.js";
+import { newMilestones } from "./milestones.js";
 import { cleared, lessonsToCheck, levelFor, totalExp } from "./progress.js";
 import { elapsed, startClock, stopClock, tell } from "./session.js";
 
@@ -14,17 +15,17 @@ const IDLE = 5 * 60_000; // ms without a sign of you before the clock stops
 // The order of the day. Each makes an item, or null when there's nothing of its kind.
 // anki: { reviewed, left } today, or null when Anki can't be asked.
 const KINDS = {
-  anki(run, state, lessons, anki) {
+  anki(run, state, lessons, anki, isExtra) {
     const before = run.items.findLast((i) => i.id === "anki")?.goal ?? 0;
     if (!anki) return before ? null : { id: "anki", goal: CARDS };
-    const from = before ? Math.max(before, anki.reviewed) : 0;
+    const from = isExtra ? Math.max(before, anki.reviewed) : 0;
     const goal = Math.min(from + CARDS, anki.reviewed + anki.left);
     return goal > from ? { id: "anki", goal } : null;
   },
   grammar(run, state, lessons) {
     if (state.settings.kanaMode) return { id: "kana" };
     const asked = run.items.filter((i) => i.id === "check").map((i) => i.lesson);
-    const lesson = lessonsToCheck(lessons, state.grammarIndex, state.checks, run.date).find((i) => !asked.includes(i));
+    const lesson = lessonsToCheck(lessons, state.grammarIndex, state.checks, run.date, state.already).find((i) => !asked.includes(i));
     if (lesson !== undefined) return { id: "check", lesson };
     return state.grammarIndex < lessons.length ? { id: "read" } : null;
   },
@@ -42,7 +43,7 @@ const pick = (kind, ...about) => {
 function another(run, state, lessons, anki) {
   const last = (kind) => run.items.findLastIndex((i) => kindOf(i) === kind);
   for (const kind of [...ORDER].sort((a, b) => last(a) - last(b))) {
-    const item = pick(kind, run, state, lessons, anki);
+    const item = pick(kind, run, state, lessons, anki, true);
     if (item) return { ...item, extra: true };
   }
 }
@@ -106,6 +107,16 @@ export function tickOff(run, id, about = {}) {
   if (item) Object.assign(item, about, { id, done: true });
 }
 
+/** Takes a lesson's test off the list, with other grammar in its place. */
+export function dropCheck(run, lesson, state, lessons, anki) {
+  if (run.check?.lesson === lesson) run.check = null;
+  const at = run.items.findIndex((i) => i.id === "check" && i.lesson === lesson && !i.done);
+  if (at < 0) return;
+  const [{ extra }] = run.items.splice(at, 1);
+  const instead = pick("grammar", run, state, lessons, anki);
+  if (instead) run.items.splice(at, 0, extra ? { ...instead, extra } : instead);
+}
+
 /** Something else instead of the extra thing suggested. */
 export function swapExtra(run, state, lessons, anki) {
   const item = activeItem(run);
@@ -145,12 +156,12 @@ export function settleRun(state, run, lessons, anki, now) {
   stampRun(state, run, now);
 }
 
-/** For the finish screen, when there's something to celebrate: the day's stamp, or a new level or chapter after it. */
+/** For the finish screen, when there's something to celebrate: the day's stamp, or a new level, chapter or milestone after it. */
 export function newsOf(state, run, lessons) {
   const exp = run.session === null ? 0 : state.days[run.date].sessions[run.session].exp - run.told;
   if (exp <= 0) return null;
   const total = totalExp(state.days);
-  const isUp = levelFor(total).level > levelFor(total - exp).level || cleared(state, lessons) > state.chapter;
+  const isUp = levelFor(total).level > levelFor(total - exp).level || cleared(state, lessons) > state.chapter || newMilestones(state, lessons).length > 0;
   if (run.told && !isUp) return null;
   const told = tell(state, lessons, { exp, learned: run.learned, firstToday: run.told === 0 && run.session === 0 });
   run.told += exp;
