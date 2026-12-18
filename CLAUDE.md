@@ -135,6 +135,6 @@ One commit per step, with the tests passing and the app opened after each:
 3. [x] Extract what is repeated: `ui/html.js`, `ui/components.js`, `ui/gloss.js`, `core/random.js`, `core/japanese/text.js`.
 4. [x] Split `dict.js` into `conjugation.js` and `dictionary.js`; its loading goes to `io/data.js`.
 5. [x] Take the session, bookmark and saved-word rules out of `app.js` into `core/`, with tests.
-6. [ ] Add `app/store.js` and `io/storage.js`; replace the `save()` and `render()` calls.
-7. [ ] Move the actions to `app/` and turn the step checks into the step tables.
+6. [x] Add `app/store.js` and `io/storage.js`; replace the `save()` and `render()` calls.
+7. [x] Move the actions to `app/` and turn the step checks into the step tables.
 8. [ ] One file per view, then split `styles.css`. `app.js` is gone and `main.js` is left.

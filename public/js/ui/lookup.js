@@ -1,9 +1,9 @@
 // The word popup: click a Japanese word, or right-click it anywhere (buttons included).
-import { isJapanese } from "./core/japanese/text.js";
-import { lookup } from "./core/japanese/dictionary.js";
-import { loadDictionary } from "./io/data.js";
-import { esc } from "./ui/html.js";
-import { readGloss } from "./ui/gloss.js";
+import { isJapanese } from "../core/japanese/text.js";
+import { lookup } from "../core/japanese/dictionary.js";
+import { isSaved, romajiOf } from "../core/words.js";
+import { esc } from "./html.js";
+import { readGloss } from "./gloss.js";
 
 /** The text node and character under a point, or null when the point is on blank space. */
 function characterAt(x, y) {
@@ -60,15 +60,15 @@ export function hideLookup() {
   globalThis.CSS?.highlights?.delete("lookup");
 }
 
-function show(entry, range, words) {
+function show(entry, range, { state, words }) {
   hideLookup();
   box = document.createElement("div");
   box.className = "lookup";
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", `${entry.word}, dictionary`);
   const draw = () => {
-    const saved = words.has(entry);
-    const latin = words.romaji(entry);
+    const saved = isSaved(state.saved, entry);
+    const latin = romajiOf(entry, state.settings);
     box.innerHTML = `
       <p class="lookup-word"><b lang="ja">${esc(entry.word)}</b>${entry.reading ? `<span lang="ja">${esc(entry.reading)}</span>` : ""}</p>
       ${latin ? `<p class="romaji">${esc(latin)}</p>` : ""}
@@ -94,19 +94,18 @@ function show(entry, range, words) {
   if (globalThis.Highlight && CSS.highlights) CSS.highlights.set("lookup", new Highlight(range));
 }
 
-/** words: { has(entry), toggle(entry), used(), romaji(entry) } */
-export function installLookup(words) {
+export function installLookup({ state, words }) {
   const open = async (event, spot) => {
     // Names the app gives things (chapter titles, 済) carry their own reading and meaning.
     const named = event.target.closest?.("[data-gloss]");
     if (named) {
       const range = document.createRange();
       range.selectNodeContents(named);
-      return show(readGloss(named), range, words);
+      return show(readGloss(named), range, { state, words });
     }
     let dictionary;
     try {
-      dictionary = await loadDictionary();
+      dictionary = await words.loadDictionary();
     } catch {
       return hideLookup();
     }
@@ -115,8 +114,8 @@ export function installLookup(words) {
     const start = parts.find((p) => p.node === spot.node).start;
     const found = lookup(dictionary, text, start + spot.offset);
     if (!found) return hideLookup();
-    show(found.entry, rangeFor(parts, found.start, found.end), words);
-    words.used();
+    show(found.entry, rangeFor(parts, found.start, found.end), { state, words });
+    words.markUsed();
   };
 
   const japaneseUnder = (event) => {

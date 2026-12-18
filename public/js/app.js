@@ -1,96 +1,28 @@
-import { LENGTHS, RECIPES, STEPS, activeStep as stepOf, dateKey, deservesStamp, elapsed, isOver, newSession, restoreSession, stampSession, startClock, stepsOf, stopClock } from "./core/session.js";
-import { bookmark, lessonToUse, moveBookmark, opening, settle } from "./core/reading.js";
-import { answerCheck, newCheck, recordCheck } from "./core/check.js";
-import { isSaved, romajiOf, toggleSaved } from "./core/words.js";
 import { LESSONS } from "../data/guide/index.js";
-import { CHAPTERS, chapterNow, cleared, episodes, learnedCount, lessonsToCheck, levelFor, standing, statusOf, totalExp } from "./core/progress.js";
-import { search } from "./core/japanese/dictionary.js";
-import { hideLookup, installLookup } from "./lookup.js";
+import { LENGTHS, RECIPES, STEPS, activeStep as stepOf, dateKey, elapsed, isOver, stepsOf } from "./core/session.js";
+import { bookmark, lessonToUse } from "./core/reading.js";
+import { CHAPTERS, chapterNow, cleared, episodes, learnedCount, levelFor, standing, statusOf, totalExp } from "./core/progress.js";
+import { isSaved, romajiOf } from "./core/words.js";
 import { dateParts } from "./core/japanese/dates.js";
+import { createStore } from "./app/store.js";
+import { createNavigation } from "./app/navigation.js";
+import { createAnki } from "./app/anki.js";
+import { createGrammar, readingAt } from "./app/grammar.js";
+import { createSession } from "./app/session.js";
+import { createWords } from "./app/words.js";
+import { createSettings } from "./app/settings.js";
+import * as storage from "./io/storage.js";
+import * as data from "./io/data.js";
+import * as cards from "./io/anki.js";
 import { clock, esc, num } from "./ui/html.js";
 import { gloss } from "./ui/gloss.js";
 import { button, chapterName, datePart, episodeTag, goalRows, outsideLink, progressBar } from "./ui/components.js";
-import * as data from "./io/data.js";
-import * as anki from "./io/anki.js";
+import { applyTheme, onSystemTheme, themeOf } from "./ui/theme.js";
+import { installEvents } from "./ui/events.js";
+import { hideLookup, installLookup } from "./ui/lookup.js";
 
-/* ---------- state ---------- */
-
-const KEY = "ippo.v1";
-const OLD_KEYS = ["hidari.v1"]; // earlier name of the app; progress carries over
-const DEFAULTS = {
-  settings: {
-    deck: "",
-    targets: { 10: 30, 30: 60, 60: 100 }, // reviews that make up "today's part"
-    kanaMode: false,
-    romaji: true,
-    theme: "system", // system | light | dark
-    kanaUrl: "https://realkana.com/",
-  },
-  grammarIndex: 0, // lessons finished, so also the lesson you're on
-  grammarPart: 0, // bookmark inside that lesson
-  checks: {}, // lesson number → the days its questions went well
-  known: 0, // cards studied in the deck, as of the last time Anki was open
-  chapter: 0, // roadmap chapters cleared so far; never goes back down
-  saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
-  lookedUp: false,
-  days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
-  current: null, // the session in progress
-};
-
-function load() {
-  let saved = {};
-  try {
-    const raw = localStorage.getItem(KEY) ?? OLD_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
-    saved = JSON.parse(raw) || {};
-  } catch {}
-  const s = {
-    ...structuredClone(DEFAULTS),
-    ...saved,
-    settings: {
-      ...DEFAULTS.settings,
-      ...saved.settings,
-      targets: { ...DEFAULTS.settings.targets, ...saved.settings?.targets },
-    },
-  };
-  s.current = restoreSession(s.current, dateKey(new Date()));
-  return s;
-}
-
-let state = load();
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-// Another ippo tab saved something: pick it up, or this tab would overwrite it.
-addEventListener("storage", (e) => {
-  if (e.key !== KEY) return;
-  state = load();
-  render();
-});
-
-let dictionary = null; // once loaded
-
-const WIDE = matchMedia("(min-width: 981px)"); // room for a side column
-
-const ui = {
-  view: state.current ? "session" : "home",
-  anki: { status: "checking", decks: [], due: null, reviewed: null, words: null },
-  guide: null, // { lesson, part } while reading outside a session
-  lessonsOpen: WIDE.matches,
-  section: null, // the lesson list's open section; null follows the lesson on screen
-  query: "",
-  last: null,
-};
-
-/* ---------- theme ---------- */
-
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
-const effectiveTheme = () =>
-  state.settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : state.settings.theme;
-function applyTheme() {
-  document.documentElement.dataset.theme = effectiveTheme();
-}
-darkQuery.addEventListener("change", () => {
-  applyTheme();
-  render();
-});
+const store = createStore(storage, () => new Date());
+const { state, ui } = store;
 
 /* ---------- helpers ---------- */
 
@@ -108,364 +40,12 @@ const ICONS = {
   moon: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
 };
 
-/* ---------- the grammar guide ---------- */
-
-const lessons = new Map(); // lesson number → its JSON, or "failed"
-const loads = new Map(); // lesson number → promise that settles once it's in lessons
-
-function loadLesson(i) {
-  if (!loads.has(i)) {
-    const load = data.loadLesson(i).catch(() => "failed");
-    loads.set(i, load.then((data) => lessons.set(i, data)));
-  }
-  return loads.get(i);
-}
-
-function lessonText(i) {
-  if (!lessons.has(i)) {
-    loadLesson(i).then(render);
-    return "loading";
-  }
-  return lessons.get(i);
-}
-
-/** Where you're reading: the session and the bookmark share a place, browsing has its own. */
-const readingAt = () => (ui.view === "guide" && ui.guide ? ui.guide : bookmark(state, LESSONS));
-
-function readTo(place) {
-  moveBookmark(state, place, LESSONS);
-  const next = settle(place, LESSONS);
-  if (next.lesson !== place.lesson) ui.section = null;
-  if (ui.view === "guide") ui.guide = next;
-  save();
-}
-
-/* ---------- the grammar check ---------- */
-
-const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
-
-/** Asks about the next lesson in line; with none left, on to reading or the next step. */
-async function nextCheck() {
-  const s = state.current;
-  const lesson = s.toCheck.shift();
-  if (lesson === undefined) {
-    s.check = null;
-    if (s.readingDone) return finishStep("done");
-    save();
-    return render();
-  }
-  try {
-    const { examples } = await data.loadLesson(lesson);
-    if (state.current !== s) return; // the session ended meanwhile
-    s.check = newCheck(lesson, examples);
-  } catch {
-    return nextCheck(); // it stays due, so it comes back another day
-  }
-  save();
-  showTop(".quiz");
-}
-
-function startGrammar() {
-  const s = state.current;
-  if (s.toCheck) return; // already under way before a reload
-  s.toCheck = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, s.date).slice(0, REVIEWS_PER_SESSION);
-  if (s.toCheck.length) nextCheck();
-}
-
-function answer(gotIt) {
-  const s = state.current;
-  if (answerCheck(s.check, gotIt)) {
-    save();
-    return render();
-  }
-  if (recordCheck(state, s.check, s.date, LESSONS)) (s.learned ||= []).push(s.check.lesson);
-  nextCheck();
-}
-
-/** Draws, then scrolls back up to what's new. Never down: that reads as the page jumping. */
-function showTop(selector) {
-  render();
-  const top = document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
-  window.scrollTo({ top: ui.view === "guide" ? 0 : Math.min(scrollY, Math.max(0, scrollY + top - 24)) });
-}
-
-/** Waits for the lesson first, so the old text stays until the new one is there. */
-const showReader = () => loadLesson(readingAt().lesson).then(() => showTop(".reader"));
-
-/* ---------- anki ---------- */
-
-/** Counts for the roadmap; kept so it still shows when Anki is closed. */
-async function countKnown() {
-  if (ui.anki.status !== "ok" || !state.settings.deck) return;
-  try {
-    state.known = await anki.studiedCards(state.settings.deck);
-    save();
-  } catch {}
-}
-
-async function refreshAnki({ connect = false } = {}) {
-  const newlyConnected = connect || ui.anki.status !== "ok";
-  const a = ui.anki;
-  if (connect || a.status !== "ok") {
-    a.status = await anki.connect();
-    if (a.status !== "ok") return render();
-    a.decks = await anki.deckNames().catch(() => []);
-    if (!state.settings.deck || !a.decks.includes(state.settings.deck)) {
-      const real = a.decks.filter((d) => d !== "Default" && !d.includes("::"));
-      if (real.length === 1) {
-        state.settings.deck = real[0];
-        save();
-      }
-    }
-  }
-  try {
-    a.reviewed = await anki.reviewedToday();
-    a.due = state.settings.deck ? await anki.deckDue(state.settings.deck) : null;
-    if (newlyConnected) await countKnown();
-  } catch {
-    a.status = "offline";
-  }
-  render();
-}
-
-async function loadWords() {
-  ui.anki.words = "loading";
-  if (ui.anki.status !== "ok") await refreshAnki(); // Anki may have been opened since
-  render();
-  try {
-    ui.anki.words = state.settings.deck ? await anki.wordsToUse(state.settings.deck) : [];
-  } catch {
-    ui.anki.words = [];
-  }
-  render();
-}
-
-/* ---------- actions ---------- */
-
-function go(view) {
-  const step = activeStep();
-  if (ui.view === "session" && view !== "session") {
-    stopClock(step, Date.now()); // paused while you're away from the session
-    save();
-  } else if (view === "session" && ui.view !== "session" && step) {
-    startClock(step, Date.now());
-    save();
-    if (step.id === "speak" && !ui.anki.words?.length) onStepEnter();
-  }
-  hideLookup();
-  if (view === "guide") {
-    ui.guide = bookmark(state, LESSONS);
-    ui.section = null;
-  }
-  if (view === "words") data.loadDictionary().then((loaded) => (dictionary = loaded)).then(render, render);
-  ui.view = view;
-  render();
-  window.scrollTo({ top: 0 });
-}
-
-function startSession(length) {
-  state.current = newSession(length, dateKey(new Date()), state.settings.kanaMode);
-  startClock(activeStep(), Date.now());
-  save();
-  onStepEnter();
-  go("session");
-}
-
-function finishStep(status) {
-  const step = activeStep();
-  if (!step) return;
-  stopClock(step, Date.now());
-  step.status = status;
-  if (step.id === "anki") countKnown();
-  const next = activeStep();
-  if (next) {
-    startClock(next, Date.now());
-    save();
-    onStepEnter();
-    render();
-  } else {
-    finishSession();
-  }
-}
-
-function onStepEnter() {
-  const step = activeStep();
-  if (step?.id === "speak") loadWords();
-  if (step?.id === "anki") refreshAnki();
-  if (step?.id === "grammar") startGrammar();
-}
-
-function finishSession() {
-  if (!deservesStamp(state.current)) {
-    state.current = null;
-    save();
-    return go("home");
-  }
-  ui.last = stampSession(state, LESSONS);
-  save();
-  go("done");
-}
-
-const actions = {
-  start: (el) => {
-    if (state.current && !confirm("Replace your unfinished session with a new one?")) return;
-    startSession(Number(el.dataset.length));
-  },
-  resume: () => go("session"),
-  discard: () => {
-    if (!confirm("Discard your unfinished session?")) return;
-    state.current = null;
-    save();
-    render();
-  },
-  done: () => finishStep("done"),
-  skip: () => finishStep("skipped"),
-  pause: () => {
-    const step = activeStep();
-    step.runningSince ? stopClock(step, Date.now()) : startClock(step, Date.now());
-    save();
-    render();
-  },
-  "read-next": () => {
-    const { lesson, part } = readingAt();
-    const last = part + 1 >= LESSONS[lesson].parts;
-    readTo({ lesson, part: part + 1 });
-    if (last && ui.view === "session") {
-      const s = state.current;
-      s.lesson = lesson;
-      s.readingDone = true;
-      s.toCheck = statusOf(state, LESSONS, lesson) === "read" ? [lesson] : [];
-      nextCheck();
-    } else showReader();
-  },
-  "read-back": () => {
-    const { lesson, part } = readingAt();
-    readTo({ lesson, part: part - 1 });
-    showReader();
-  },
-  reveal: () => {
-    state.current.check.shown = true;
-    save();
-    render();
-  },
-  "got-it": () => answer(true),
-  "not-yet": () => answer(false),
-  "open-lesson": (el) => {
-    ui.guide = opening(state, Number(el.dataset.i));
-    if (!WIDE.matches) ui.lessonsOpen = false;
-    showReader();
-  },
-  "open-part": (el) => {
-    readTo({ lesson: readingAt().lesson, part: Number(el.dataset.i) });
-    showReader();
-  },
-  "read-stop": () => {
-    state.current.lesson = state.grammarIndex;
-    finishStep("done");
-  },
-  "read-retry": () => {
-    const { lesson } = readingAt();
-    lessons.delete(lesson);
-    loads.delete(lesson);
-    render();
-  },
-  forget: (el) => {
-    savedWords.toggle({ word: el.dataset.word, reading: el.dataset.reading });
-  },
-  keep: (el) => {
-    savedWords.toggle(ui.results[Number(el.dataset.i)]);
-  },
-  "open-anki": () => anki.openReviews(state.settings.deck).catch(() => {}),
-  "retry-anki": () => refreshAnki({ connect: true }),
-  "more-words": () => loadWords(),
-  theme: () => {
-    state.settings.theme = effectiveTheme() === "dark" ? "light" : "dark";
-    save();
-    applyTheme();
-    render();
-  },
-  quit: () => {
-    if (!confirm("Stop this session? It won't be stamped.")) return;
-    state.current = null;
-    save();
-    go("home");
-  },
-  nav: (el) => go(el.dataset.to),
-};
-
-document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-action]");
-  if (!el) return;
-  e.preventDefault();
-  actions[el.dataset.action]?.(el);
-});
-
-// "toggle" doesn't bubble, so catch it on the way down.
-document.addEventListener(
-  "toggle",
-  ({ target }) => {
-    if (target.matches?.(".lessons")) ui.lessonsOpen = target.open;
-    else if (target.dataset?.section && target.open) ui.section = target.dataset.section;
-    else if (target.dataset?.section === ui.section) ui.section = "";
-  },
-  true,
-);
-
-document.addEventListener("input", (e) => {
-  if (e.target.id === "search") {
-    ui.query = e.target.value;
-    document.getElementById("results").innerHTML = resultsList();
-  }
-});
-
-const savedWords = {
-  romaji: (entry) => romajiOf(entry, state.settings),
-  has: (entry) => isSaved(state.saved, entry),
-  toggle(entry) {
-    state.saved = toggleSaved(state.saved, entry);
-    save();
-    if (ui.view === "words") render();
-  },
-  used() {
-    if (state.lookedUp) return;
-    state.lookedUp = true; // the tip has done its job
-    save();
-  },
-};
-installLookup(savedWords);
-
-document.addEventListener("change", (e) => {
-  const el = e.target;
-  const s = state.settings;
-  if (el.name === "deck") {
-    s.deck = el.value;
-    ui.anki.due = null;
-    countKnown().then(() => refreshAnki());
-  } else if (el.name?.startsWith("target-")) {
-    s.targets[el.name.slice(7)] = Math.max(1, Math.round(Number(el.value) || 1));
-  } else if (el.name === "kanaMode") {
-    s.kanaMode = el.checked;
-  } else if (el.name === "romaji") {
-    s.romaji = el.checked;
-  } else if (el.name === "theme") {
-    s.theme = el.value;
-    applyTheme();
-  } else if (el.name === "grammarIndex") {
-    state.grammarIndex = Number(el.value);
-    state.grammarPart = 0;
-  } else if (el.name === "kanaUrl") {
-    s.kanaUrl = el.value.trim() || DEFAULTS.settings.kanaUrl;
-  } else return;
-  save();
-  render();
-});
-
 /* ---------- views ---------- */
 
 function header() {
   const a = ui.anki.status;
   const label = { ok: "Anki connected", checking: "Looking for Anki", offline: "Anki not running", denied: "Anki blocked this page" }[a];
-  const dark = effectiveTheme() === "dark";
+  const dark = themeOf(state.settings) === "dark";
   const link = (view, name) =>
     `<button class="link ${ui.view === view ? "on" : ""}" ${ui.view === view ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
   return `
@@ -737,14 +317,14 @@ function checkCard({ lesson, questions, at, shown }) {
 }
 
 function reader() {
-  const { lesson, part } = readingAt();
+  const { lesson, part } = readingAt(store);
   const { chapter, title, parts } = LESSONS[lesson];
   const inSession = ui.view === "session";
-  const data = lessonText(lesson);
+  const data = ui.lessons[lesson];
   const head = `
     <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong></p>
     <div class="pips" role="img" aria-label="Part ${part + 1} of ${parts}">${Array.from({ length: parts }, (_, i) => `<i class="${i <= part ? "on" : ""}"></i>`).join("")}</div>`;
-  if (data === "loading") return `<article class="reader">${head}<p class="muted">…</p></article>`;
+  if (!data) return `<article class="reader">${head}<p class="muted">…</p></article>`;
   if (data === "failed")
     return `<article class="reader">${head}<p>The lesson didn't load. Is ippo still running?</p>
       <div class="row">${button("read-retry", "Try again", "ghost")}</div></article>`;
@@ -787,7 +367,7 @@ const outline = (parts, at) => `
 const MARKS = { learned: ["済", "learned"], read: ["✓", "read"], new: ["", ""] };
 
 function lessonList() {
-  const at = readingAt().lesson;
+  const at = readingAt(store).lesson;
   const open = ui.section ?? LESSONS[at].chapter;
   const sections = [...new Set(LESSONS.map((l) => l.chapter))];
   const item = (l, i) => {
@@ -820,11 +400,10 @@ function wordRow(w, button) {
 }
 
 function resultsList() {
-  ui.results = dictionary ? search(dictionary, ui.query) : [];
   if (!ui.query.trim()) return "";
   if (!ui.results.length) return `<p class="muted">Nothing found for “${esc(ui.query)}”.</p>`;
   return `<ul class="word-list">${ui.results
-    .map((w, i) => wordRow(w, `<button class="btn ghost sm" data-action="keep" data-i="${i}">${savedWords.has(w) ? "Remove" : "Save"}</button>`))
+    .map((w, i) => wordRow(w, `<button class="btn ghost sm" data-action="keep" data-i="${i}">${isSaved(state.saved, w) ? "Remove" : "Save"}</button>`))
     .join("")}</ul>`;
 }
 
@@ -958,14 +537,28 @@ function settingsView() {
 /* ---------- render loop ---------- */
 
 const root = document.getElementById("app");
+const VIEWS = { home: homeView, session: sessionView, done: doneView, settings: settingsView, roadmap: roadmapView, guide: guideView, words: wordsView };
+let drawn = null; // the view on screen
 
-function render() {
-  const view = { home: homeView, session: sessionView, done: doneView, settings: settingsView, roadmap: roadmapView, guide: guideView, words: wordsView }[ui.view];
+/** Back up to what's new. Never down: that reads as the page jumping. */
+function scrollBack(target) {
+  const el = target === "top" || ui.view === "guide" ? null : document.querySelector(`.${target}`);
+  const top = el ? Math.max(0, scrollY + el.getBoundingClientRect().top - 24) : 0;
+  window.scrollTo({ top: Math.min(scrollY, top) });
+}
+
+function draw() {
+  applyTheme(state.settings);
+  if (ui.view !== drawn) hideLookup();
+  drawn = ui.view;
+
   const active = document.activeElement;
   const focused = active?.id ? `#${active.id}` : active?.name ? `[name="${active.name}"]` : "";
   const caret = focused && active.type === "text" ? active.selectionStart : null;
   const listAt = document.querySelector(".lessons > div")?.scrollTop;
-  root.innerHTML = header() + `<main class="view view-${ui.view}">${view()}</main>`;
+
+  root.innerHTML = header() + `<main class="view view-${ui.view}">${VIEWS[ui.view]()}</main>`;
+
   const list = document.querySelector(".lessons > div");
   if (list) {
     // Keep the lesson list where it was; on arrival, show the lesson you're on.
@@ -977,29 +570,43 @@ function render() {
     again.focus();
     if (caret !== null) again.setSelectionRange(caret, caret);
   }
+  if (ui.scroll) scrollBack(ui.scroll);
+  ui.scroll = null;
 }
 
-// Ticking clock, without redrawing the whole page.
-setInterval(() => {
+/** The ticking clock, without redrawing the whole page. */
+function drawClock() {
   const step = activeStep();
   const el = document.querySelector("[data-timer]");
-  if (step?.runningSince) {
-    state.current.lastTick = Date.now();
-    if (Date.now() % 10000 < 1000) save(); // about every 10 s
-  }
   if (!step || !el) return;
   el.textContent = clock(elapsed(step, Date.now()));
-  if (isOver(step, Date.now()) && !el.closest(".timer").classList.contains("over")) render();
-}, 1000);
+  if (isOver(step, Date.now()) && !el.closest(".timer").classList.contains("over")) draw();
+}
 
-// While the Anki step is open, keep the review count fresh.
+const drawResults = () => (document.getElementById("results").innerHTML = resultsList());
+
+/* ---------- putting it together ---------- */
+
+const anki = createAnki(store, cards);
+const words = createWords(store, data.loadDictionary);
+const settings = createSettings(store);
+const grammar = createGrammar(store, { loadLesson: data.loadLesson, finishStep: (status) => session.finishStep(status) });
+const session = createSession(store, { anki, grammar, go: (view) => navigation.go(view) });
+const navigation = createNavigation(store, { session, guide: { enter: grammar.openGuide }, words: { enter: words.open } });
+
+installEvents({ store, session, grammar, anki, words, settings, navigation, renderer: { drawResults } });
+installLookup({ state, words });
+store.subscribe(draw);
+store.subscribe(grammar.preload);
+storage.onChange(store.reload);
+onSystemTheme(draw);
+
+draw();
+grammar.preload();
+session.open();
+
 setInterval(() => {
-  if (ui.view === "session" && activeStep()?.id === "anki" && ui.anki.status === "ok") refreshAnki();
-}, 5000);
-
-applyTheme();
-if (ui.view === "session") startClock(activeStep(), Date.now());
-render();
-refreshAnki({ connect: true }).then(() => {
-  if (ui.view === "session") onStepEnter();
-});
+  session.tick();
+  drawClock();
+}, 1000);
+setInterval(session.poll, 5000);

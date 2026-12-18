@@ -1,0 +1,92 @@
+// The app's state, and the only way to change it.
+import { dateKey, restoreSession } from "../core/session.js";
+
+export const DEFAULTS = {
+  settings: {
+    deck: "",
+    targets: { 10: 30, 30: 60, 60: 100 }, // reviews that make up "today's part"
+    kanaMode: false,
+    romaji: true,
+    theme: "system", // system | light | dark
+    kanaUrl: "https://realkana.com/",
+  },
+  grammarIndex: 0, // lessons finished, so also the lesson you're on
+  grammarPart: 0, // bookmark inside that lesson
+  checks: {}, // lesson number → the days its questions went well
+  known: 0, // cards studied in the deck, as of the last time Anki was open
+  chapter: 0, // roadmap chapters cleared so far; never goes back down
+  saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
+  lookedUp: false,
+  days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
+  current: null, // the session in progress
+};
+
+/** A saved state, however old, with everything the app expects. */
+function complete(saved, today) {
+  const defaults = structuredClone(DEFAULTS);
+  return {
+    ...defaults,
+    ...saved,
+    settings: {
+      ...defaults.settings,
+      ...saved.settings,
+      targets: { ...defaults.settings.targets, ...saved.settings?.targets },
+    },
+    current: restoreSession(saved.current, today),
+  };
+}
+
+/**
+ * storage: { read(), write(state) }. now: () => Date.
+ * `state` is saved, `ui` lasts until the page closes. Both stay the same objects throughout.
+ */
+export function createStore(storage, now) {
+  const read = () => complete(storage.read(), dateKey(now()));
+  const state = read();
+  const ui = {
+    view: state.current ? "session" : "home",
+    scroll: null, // what the next drawing should scroll back up to: "top", "reader" or "quiz"
+    anki: { status: "checking", decks: [], due: null, reviewed: null, words: null },
+    lessons: {}, // lesson number → its text, or "failed"
+    guide: null, // the place you're reading at outside a session
+    lessonsOpen: true,
+    section: null, // the lesson list's open section; null follows the lesson on screen
+    query: "",
+    results: [],
+    last: null, // what the finish screen tells about the last session
+  };
+
+  const subscribers = [];
+  let waiting = false;
+  function notify() {
+    if (waiting) return;
+    waiting = true;
+    queueMicrotask(() => {
+      waiting = false;
+      for (const subscriber of subscribers) subscriber();
+    });
+  }
+
+  /** Changes and saves without telling anyone. See CLAUDE.md for when. */
+  function record(change) {
+    change();
+    storage.write(state);
+  }
+
+  return {
+    state,
+    ui,
+    now,
+    record,
+    update(change) {
+      record(change);
+      notify();
+    },
+    subscribe: (subscriber) => subscribers.push(subscriber),
+    /** Takes over what another tab saved, or this one would overwrite it. */
+    reload() {
+      Object.assign(state, read());
+      notify();
+    },
+  };
+}

@@ -9,7 +9,8 @@ export const bookmark = (state, lessons) => ({
 /** Where a lesson opens: at the bookmark if it's in there, otherwise at the start. */
 export const opening = (state, lesson) => ({ lesson, part: lesson === state.grammarIndex ? state.grammarPart : 0 });
 
-const isPastEnd = ({ lesson, part }, lessons) => part >= lessons[lesson].parts;
+/** Whether a place lies after the last part of its lesson. */
+export const isPastEnd = ({ lesson, part }, lessons) => part >= lessons[lesson].parts;
 
 /** Past a lesson's last part comes the next lesson. The guide's last lesson starts over. */
 export const settle = (place, lessons) =>
