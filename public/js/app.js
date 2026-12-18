@@ -1,11 +1,11 @@
 import { RECIPES, STEPS } from "./content.js";
-import { LESSONS } from "./guide/index.js";
-import { CHAPTERS, QUESTIONS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "./progress.js";
+import { LESSONS } from "../data/guide/index.js";
+import { CHAPTERS, QUESTIONS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "./core/progress.js";
 import { loadDictionary, search } from "./dict.js";
 import { hideLookup, installLookup } from "./lookup.js";
-import { dateParts } from "./dates.js";
-import { romaji } from "./romaji.js";
-import * as anki from "./anki.js";
+import { dateParts } from "./core/japanese/dates.js";
+import { romaji } from "./core/japanese/romaji.js";
+import * as anki from "./io/anki.js";
 
 /* ---------- state ---------- */
 
@@ -166,7 +166,7 @@ const lessons = new Map(); // lesson number → its JSON, or "failed"
 const loads = new Map(); // lesson number → promise that settles once it's in lessons
 
 const fetchLesson = (i) =>
-  fetch(`/guide/${String(i).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no lesson"))));
+  fetch(`/data/guide/${String(i).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no lesson"))));
 
 function loadLesson(i) {
   if (!loads.has(i)) {

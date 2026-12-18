@@ -9,7 +9,7 @@ let taught = new Map(); // Tae Kim's vocabulary lists: word → { reading, meani
 const fetchJson = (path) => fetch(path).then((r) => r.json());
 
 export function loadDictionary(read = fetchJson) {
-  loading ||= Promise.all([read("/dict/words.json"), read("/guide/vocab.json")]).then(
+  loading ||= Promise.all([read("/data/dict/words.json"), read("/data/guide/vocab.json")]).then(
     ([data, vocab]) => {
       taught = new Map(Object.entries(vocab).map(([w, [reading, meaning]], order) => [w, { reading, meaning, order }]));
       entries = data;

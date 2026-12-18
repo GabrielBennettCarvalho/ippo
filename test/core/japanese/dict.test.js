@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { loadDictionary, lookup, search } from "../public/dict.js";
+import { loadDictionary, lookup, search } from "../../../public/js/dict.js";
 
-await loadDictionary(async (path) => JSON.parse(await readFile(new URL(`../public${path}`, import.meta.url), "utf8")));
+await loadDictionary(async (path) => JSON.parse(await readFile(new URL(`../../../public${path}`, import.meta.url), "utf8")));
 
 const word = (text, offset = 0) => lookup(text, offset)?.entry.word;
 

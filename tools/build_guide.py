@@ -13,7 +13,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "public" / "guide"
+OUT = Path(__file__).resolve().parent.parent / "public" / "data" / "guide"
 VOID = {"br", "hr", "img"}
 KEEP = {"p", "ul", "li", "table", "caption", "tr", "th", "td", "strong", "em", "h4"}
 JP = r"\u3000-\u30ff\u3400-\u9fff\uff00-\uffef"

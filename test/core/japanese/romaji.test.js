@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { romaji } from "../public/romaji.js";
+import { romaji } from "../../../public/js/core/japanese/romaji.js";
 
 test("spells kana in romaji", () => {
   const cases = {

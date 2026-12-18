@@ -129,7 +129,7 @@ mix a move with a change in behavior.
 
 One commit per step, with the tests passing and the app opened after each:
 
-1. [ ] Folders only: `data/`, `css/`, `js/`. Fix paths in `index.html`, `tools/`, `test/`, `README.md`, `CREDITS.md`.
+1. [x] Folders only: `data/`, `css/`, `js/`. Fix paths in `index.html`, `tools/`, `test/`, `README.md`, `CREDITS.md`.
 2. [ ] `test/architecture.test.js`: reads the imports and fails when one breaks the table above.
 3. [ ] Extract what is repeated: `ui/html.js`, `ui/components.js`, `ui/gloss.js`, `core/random.js`, `core/japanese/text.js`.
 4. [ ] Split `dict.js` into `conjugation.js` and `dictionary.js`; its loading goes to `io/data.js`.

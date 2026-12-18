@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHAPTERS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "../public/progress.js";
-import { LESSONS } from "../public/guide/index.js";
+import { CHAPTERS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "../../public/js/core/progress.js";
+import { LESSONS } from "../../public/data/guide/index.js";
 
 test("levels start at 1 and each takes longer than the last", () => {
   assert.deepEqual(levelFor(0), { level: 1, into: 0, need: 40 });

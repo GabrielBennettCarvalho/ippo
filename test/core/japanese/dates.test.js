@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dateParts } from "../public/dates.js";
+import { dateParts } from "../../../public/js/core/japanese/dates.js";
 
 const read = (y, m, d) => Object.values(dateParts(new Date(y, m - 1, d))).map((p) => p.reading);
 

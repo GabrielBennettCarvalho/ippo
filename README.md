@@ -36,13 +36,13 @@ No framework, no build step, no dependencies.
 
 | File | What it does |
 |---|---|
-| `public/app.js` | Screens, sessions and saved state (in the browser's localStorage) |
-| `public/anki.js` | Talks to Anki through AnkiConnect |
-| `public/dict.js` | Finds the word at a position and undoes conjugations |
-| `public/lookup.js` | The word popup |
-| `public/progress.js` | Levels, EXP and roadmap chapters |
-| `public/content.js` | What each session is made of |
-| `tools/` | Scripts that build `public/guide/` and `public/dict/` from their sources |
+| `public/js/app.js` | Screens, sessions and saved state (in the browser's localStorage) |
+| `public/js/io/anki.js` | Talks to Anki through AnkiConnect |
+| `public/js/dict.js` | Finds the word at a position and undoes conjugations |
+| `public/js/lookup.js` | The word popup |
+| `public/js/core/progress.js` | Levels, EXP and roadmap chapters |
+| `public/js/content.js` | What each session is made of |
+| `tools/` | Scripts that build `public/data/guide/` and `public/data/dict/` from their sources |
 
 ```powershell
 npm test

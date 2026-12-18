@@ -11,7 +11,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "public" / "dict" / "words.json"
+OUT = Path(__file__).resolve().parent.parent / "public" / "data" / "dict" / "words.json"
 
 archive = zipfile.ZipFile(sys.argv[1])
 data = json.loads(archive.read(archive.namelist()[0]))
