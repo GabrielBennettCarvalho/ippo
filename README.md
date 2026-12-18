@@ -1,17 +1,23 @@
 # ippo 一歩
 
-A small daily Japanese coach. It doesn't replace Anki or Tae Kim. It tells you
-**what to do today and when you're done**, so a big Anki pile stops feeling like debt.
+A small daily Japanese coach. It sits on top of Anki, with Tae Kim's grammar guide and a
+dictionary built in, and tells you **what to do today and when you're done**, so a big
+Anki pile stops feeling like debt.
 
-- Pick how much time you have: **10, 30 or 60 minutes**.
-- The session walks you through Anki → grammar → speaking → Japanese time.
-- Finishing any session stamps the day 済. Every day you study is an episode (第N話).
+- **Sessions:** pick 10, 30 or 60 minutes. ippo walks you through Anki, grammar, speaking, and (on a
+  60) something Japanese you enjoy, with suggestions that fit your level.
+- **Grammar:** Tae Kim's guide, split into 56 lessons and 229 short parts, with a bookmark. After a lesson,
+  three of its example sentences ask whether it stuck; two good days make it **learned**.
+- **Dictionary:** click any Japanese word to see its reading and meaning, conjugated or not.
+  On a button, right-click it. Save words to your own list.
+- **Progress:** finishing a session stamps the day 済 and earns EXP. The roadmap has five chapters,
+  and each takes words, grammar and days to clear.
 
 ## Setup (once)
 
 1. In Anki: **Tools → Add-ons → Get Add-ons…**, enter code `2055492159` (AnkiConnect), restart Anki.
 2. Recommended: in your deck's options, turn on **FSRS** (handles overdue cards much better).
-3. In this folder:
+3. In this folder (needs [Node.js](https://nodejs.org)):
 
    ```powershell
    npm start
@@ -20,13 +26,30 @@ A small daily Japanese coach. It doesn't replace Anki or Tae Kim. It tells you
 4. Open <http://localhost:4321> with Anki running. The first time, Anki asks
    whether to allow this page: say yes.
 
-If Anki never asks and the app says "Anki not connected", add the page to
+If Anki never asks and the dot beside "Anki" stays red, add the page to
 AnkiConnect's allowed list: **Tools → Add-ons → AnkiConnect → Config**, and add
 `"http://localhost:4321"` to `webCorsOriginList`, then restart Anki.
 
-## Where things live
+## How it's put together
 
-- `public/content.js`: session recipes (steps and minutes) and the Tae Kim lesson list.
-  The lesson titles were written from memory, so rename any that don't match the guide.
-- `public/anki.js`: the AnkiConnect calls.
-- `public/app.js`: the app. Your progress is saved in the browser (localStorage).
+No framework, no build step, no dependencies.
+
+| File | What it does |
+|---|---|
+| `public/app.js` | Screens, sessions and saved state (in the browser's localStorage) |
+| `public/anki.js` | Talks to Anki through AnkiConnect |
+| `public/dict.js` | Finds the word at a position and undoes conjugations |
+| `public/lookup.js` | The word popup |
+| `public/progress.js` | Levels, EXP and roadmap chapters |
+| `public/content.js` | What each session is made of |
+| `tools/` | Scripts that build `public/guide/` and `public/dict/` from their sources |
+
+```powershell
+npm test
+```
+
+## Credits
+
+The grammar guide is by Tae Kim (CC BY-NC-SA 3.0 US) and the dictionary is JMdict by the EDRDG
+(CC BY-SA 4.0). Details and changes are in [CREDITS.md](CREDITS.md). Because of the guide's
+license, ippo can't be used commercially while it's included.

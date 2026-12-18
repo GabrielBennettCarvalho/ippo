@@ -68,10 +68,10 @@ strong { font-weight: 650; }
 .muted { color: var(--ink-2); }
 
 #app { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 32px 80px; }
-.view-session, .view-done, .view-settings { max-width: 700px; margin: 0 auto; }
+.view-session, .view-done, .view-settings, .view-words, .view-roadmap { max-width: 700px; margin: 0 auto; }
 
 /* ---------- header ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0 8px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 22px 0 8px; }
 .brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
@@ -145,7 +145,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ---------- home layout ---------- */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 44px; align-items: start; }
-.col-side { position: sticky; top: 24px; }
+.col-side { display: grid; gap: 16px; }
 
 .resume {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
@@ -199,7 +199,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cap { font-size: 12px; color: var(--ink-2); }
 .deck { font-size: 13px; color: var(--ink-3); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.next-up { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 18px 2px 0; font-size: 15px; }
+.next-up { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 18px 2px 0; padding: 0; font-size: 15px; background: none; border: 0; text-align: left; }
+button.next-up { cursor: pointer; }
+.lesson-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 
 /* ---------- calendar ---------- */
 .cal { padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
@@ -248,27 +251,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .timer .tag { margin-left: 0; }
 .timer.over [data-timer] { color: var(--shu); }
 
-.progress { height: 8px; border-radius: 99px; background: var(--paper-2); overflow: hidden; margin-top: 14px; }
+.progress { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 14px; }
 .progress span { display: block; height: 100%; background: var(--ink); border-radius: inherit; transition: width .4s; }
 .progress.full span { background: var(--ok); }
 .count { font-size: 15px; font-variant-numeric: tabular-nums; }
 .lesson span { display: block; font-size: 13px; }
 .lesson strong { display: block; font: 600 22px/1.3 var(--serif); margin-top: 2px; }
 
-/* Sentences as manga speech bubbles. */
-.bubbles { list-style: none; margin: 14px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.bubbles li {
-  position: relative; align-self: flex-start; max-width: 100%;
-  padding: 10px 16px 11px; border: 1.5px solid var(--ink); border-radius: 20px;
-  background: var(--field);
-}
-.bubbles li::before, .bubbles li::after {
-  content: ""; position: absolute; left: 22px; bottom: -9px;
-  border: 8px solid transparent; border-bottom: 0; border-top-color: var(--ink);
-}
-.bubbles li::after { bottom: -6.5px; left: 23.5px; border-width: 6.5px; border-bottom: 0; border-top-color: var(--field); }
-.bubbles .jp { display: block; font-size: 21px; line-height: 1.45; }
-.bubbles small { display: block; font-size: 13px; color: var(--ink-2); }
+/* Words to build sentences with, as three manga panels. */
+.words { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.words li { padding: 14px 14px 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--field); overflow-wrap: anywhere; }
+.words span { display: block; font-size: 24px; line-height: 1.35; }
+.words small { display: block; font-size: 13px; color: var(--ink-2); }
+.words .romaji { font-size: 13px; }
 
 .input, .field input, .field select {
   width: 100%; font: inherit; color: var(--ink); background: var(--field);
@@ -283,7 +278,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .done-view { position: relative; text-align: center; padding: 56px 0 90px; }
 .done-view h1 { font-size: 38px; font-weight: 600; margin: 10px 0 6px; letter-spacing: .04em; }
 .done-view p { margin: 4px 0; }
-.done-view .ep.big { display: inline-block; margin-top: 30px; font-size: 14px; }
+.done-view .ep-line { margin-top: 30px; }
+.done-view .ep { display: inline-block; font-size: 14px; }
 .done-view .btn { margin-top: 28px; min-width: 140px; }
 .hanko {
   width: 132px; height: 132px; margin: 0 auto;
@@ -306,6 +302,140 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tsuzuku::after { content: " →"; letter-spacing: 0; color: var(--shu); }
 @keyframes fadein { from { opacity: 0; transform: translateX(-8px); } }
 
+/* Focus lines, the manga way of saying "look at this". Level-ups and cleared chapters only. */
+.big-day { isolation: isolate; }
+.burst {
+  position: absolute; z-index: -1; left: 50%; top: 122px; width: 900px; height: 900px; max-width: 100vw;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: repeating-conic-gradient(from 3deg, color-mix(in srgb, var(--shu) 30%, transparent) 0 1.1deg, transparent 1.1deg 5deg, color-mix(in srgb, var(--shu) 20%, transparent) 5deg 5.6deg, transparent 5.6deg 11deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, #000 34%, transparent 68%);
+  mask-image: radial-gradient(circle, transparent 22%, #000 34%, transparent 68%);
+  animation: burst .7s .25s cubic-bezier(.1, .9, .3, 1) both;
+}
+@keyframes burst { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } }
+.done-view .banner { margin: 14px 0 6px; }
+.banner span {
+  display: inline-block; padding: 8px 22px 9px; background: var(--shu); color: #fff;
+  font: 700 24px/1.2 var(--serif); letter-spacing: .08em; transform: skewX(-8deg);
+  animation: slam .4s .45s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+@keyframes slam { from { transform: skewX(-8deg) scale(2); opacity: 0; } }
+
+/* ---------- level, chapters, roadmap ---------- */
+.status { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.lv { display: flex; align-items: center; gap: 12px; }
+.lv .progress { flex: 1; margin: 0; }
+.lv .cap { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lv-n { font: 600 15px/1 var(--serif); white-space: nowrap; }
+.lv-n b { font-size: 24px; }
+.progress.exp span { background: var(--shu); }
+.lv-done { max-width: 340px; margin: 22px auto 0; }
+.lv-done .progress span { animation: fill .9s .7s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes fill { from { width: var(--from); } }
+.chapter-name { margin: 16px 0 0; }
+.chapter-name .jp { font-weight: 650; }
+.chapter-name .no { color: var(--shu); font: 600 14px/1 var(--serif); margin-right: 2px; }
+.goals { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 10px; }
+.goals li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 13px; color: var(--ink-2); }
+.goals .n { font-variant-numeric: tabular-nums; }
+.goals .met .n { color: var(--ok); }
+.goals .progress { grid-column: 1 / -1; height: 5px; margin: 0; }
+
+.road { list-style: none; margin: 0; padding: 0; }
+.road > li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 20px; padding-bottom: 30px; }
+.road > li:not(:last-child)::before { content: ""; position: absolute; left: 23px; top: 48px; bottom: 0; border-left: 2px dashed var(--line); }
+.road > li.past:not(:last-child)::before { border-left: 2px solid var(--shu); }
+.stone {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px;
+  border: 2px solid var(--line); color: var(--ink-2); font: 600 21px/1 var(--serif);
+}
+.road .now .stone { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.road .past .stone { border-color: var(--shu); color: var(--shu); transform: rotate(-6deg); }
+.road h2 { margin: 9px 0 0; font: 600 22px/1.3 var(--serif); }
+.road h2 .jp { font-family: var(--serif); }
+.road h2 small { font: 400 15px var(--sans); color: var(--ink-2); margin-left: 6px; }
+.road .ahead h2 { color: var(--ink-2); }
+
+/* ---------- grammar reader ---------- */
+.step-grammar .step-body { padding: 2px 28px 24px; }
+.enjoy { font-size: 17px; }
+.guide-grid { display: grid; grid-template-columns: 290px minmax(0, 700px); justify-content: center; gap: 48px; align-items: start; padding-top: 30px; }
+.lessons { position: sticky; top: 24px; }
+.lessons summary { cursor: pointer; font: 600 20px/1.4 var(--serif); }
+.lessons summary .muted { font: 400 13px var(--sans); margin-left: 6px; }
+.lessons > div { max-height: calc(100vh - 90px); overflow-y: auto; margin-top: 8px; padding-right: 8px; }
+.lessons h3 { margin: 16px 0 4px; font: 600 13px var(--sans); color: var(--ink-2); }
+.lessons ul { list-style: none; margin: 0; padding: 0; }
+.lessons button { display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.lessons button:hover { background: var(--paper-2); }
+.lessons button[aria-current] { background: var(--paper-2); font-weight: 650; }
+.lessons .new { color: var(--ink-2); }
+.lessons .mark { font: 600 14px/1.4 var(--serif); color: var(--ok); }
+.lessons .learned .mark { color: var(--shu); }
+
+/* ---------- grammar check ---------- */
+.quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
+.quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
+.quiz mark { background: none; color: var(--shu); }
+.done-view .learned { margin-top: 12px; }
+.pips { display: flex; gap: 4px; margin: 12px 0 18px; }
+.pips i { flex: 1; max-width: 44px; height: 4px; border-radius: 4px; background: var(--line); }
+.pips i.on { background: var(--shu); }
+.reader h2 { font: 600 20px/1.35 var(--serif); margin: 0 0 8px; }
+.tip { padding: 10px 14px; border-radius: 10px; background: var(--paper-2); font-size: 14px; }
+.guide { font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+.guide p { margin: 0 0 14px; }
+.guide .label { margin: 22px 0 8px; font-size: 16px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.guide > br { display: none; }
+.guide ul { list-style: none; margin: 0 0 16px; padding: 0; }
+.guide li { margin-bottom: 6px; }
+.guide li ul { margin: 6px 0 0 16px; }
+.guide li.ja { font-family: var(--jp); font-size: 19px; line-height: 1.5; margin-bottom: 0; }
+.guide li.ja + li.en { color: var(--ink-2); font-size: 15px; margin-bottom: 12px; }
+.guide mark { background: none; color: var(--shu); font-weight: 650; }
+.guide s { opacity: .55; }
+.guide .vocab { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 18px; border-top: 1px solid var(--line); }
+.guide .vocab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.guide .vocab b { font: 600 18px/1.4 var(--jp); }
+.guide .vocab i { font: 400 14px var(--jp); color: var(--ink-2); }
+.guide .vocab span { font-size: 15px; line-height: 1.45; }
+.guide .vocab li > span:only-child { grid-column: 1 / -1; }
+.guide .vocab small { color: var(--ink-3); }
+.guide .scroll { overflow-x: auto; margin: 0 0 18px; }
+.guide table { border-collapse: collapse; font-size: 15px; }
+.guide caption { text-align: left; padding-bottom: 8px; font-weight: 650; }
+.guide th, .guide td { padding: 7px 11px; border: 1px solid var(--line); text-align: left; }
+.guide th { font-weight: 600; background: var(--paper-2); }
+.credit { margin: 26px 0 0; font-size: 12px; color: var(--ink-2); }
+
+/* ---------- words ---------- */
+.saved-head { margin: 34px 0 10px; font: 600 20px var(--serif); }
+.saved-head .muted { font: 400 14px var(--sans); margin-left: 4px; }
+.word-list { list-style: none; margin: 0; padding: 0; }
+.word-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.word-list b { font-size: 20px; font-weight: 600; }
+.word-list .jp + .jp { margin-left: 10px; color: var(--ink-2); font-size: 15px; }
+.word-list p { margin: 2px 0 0; color: var(--ink-2); font-size: 14px; }
+.word-list button { flex: none; }
+
+/* ---------- word popup ---------- */
+::highlight(lookup) { background-color: color-mix(in srgb, var(--shu) 28%, transparent); }
+.lookup {
+  position: fixed; z-index: 10; width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow: auto;
+  padding: 14px 16px 12px; border: 1.5px solid var(--ink); border-radius: 12px;
+  background: var(--field); box-shadow: 0 14px 34px -16px var(--shadow);
+}
+.lookup p { margin: 0; }
+.lookup-word b { font: 600 25px/1.3 var(--jp); }
+.lookup-word span { margin-left: 10px; font: 400 16px var(--jp); color: var(--ink-2); }
+.romaji { font-size: 14px; font-style: italic; color: var(--ink-2); }
+.word-list .romaji { margin-left: 10px; }
+.lookup-how { margin-top: 2px; font-size: 13px; color: var(--shu); }
+.lookup ol { margin: 8px 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.45; }
+.lookup ol li:only-child { list-style: none; margin-left: -20px; }
+.lookup-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lookup-foot small { color: var(--ink-2); }
+
 /* ---------- settings ---------- */
 .settings .group { padding: 22px 0; border-top: 1px solid var(--line); }
 .settings .group:first-child { border-top: 0; padding-top: 0; }
@@ -320,12 +450,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* ---------- smaller screens ---------- */
 @media (max-width: 980px) {
   .home-grid { grid-template-columns: 1fr; gap: 0; }
-  .col-side { position: static; margin-top: 32px; }
+  .col-side { margin-top: 32px; }
+  .guide-grid { grid-template-columns: minmax(0, 700px); gap: 26px; }
+  .lessons { position: static; }
+  .lessons > div { max-height: 50vh; }
 }
 @media (max-width: 640px) {
   #app { padding: 0 18px 60px; }
   .choices { grid-template-columns: 1fr; }
   .step-body { padding-left: 18px; }
+  .step-grammar .step-body { padding: 2px 18px 20px; }
+  .words { grid-template-columns: 1fr; }
+  .top nav { flex-wrap: wrap; gap: 8px 14px; }
   .tate { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

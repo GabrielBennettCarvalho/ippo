@@ -1,4 +1,10 @@
-import { RECIPES, STEPS, TAE_KIM } from "./content.js";
+import { RECIPES, STEPS } from "./content.js";
+import { LESSONS } from "./guide/index.js";
+import { CHAPTERS, QUESTIONS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "./progress.js";
+import { loadDictionary, search } from "./dict.js";
+import { hideLookup, installLookup } from "./lookup.js";
+import { dateParts } from "./dates.js";
+import { romaji } from "./romaji.js";
 import * as anki from "./anki.js";
 
 /* ---------- state ---------- */
@@ -10,12 +16,18 @@ const DEFAULTS = {
     deck: "",
     targets: { 10: 30, 30: 60, 60: 100 }, // reviews that make up "today's part"
     kanaMode: false,
+    romaji: true,
     theme: "system", // system | light | dark
-    grammarUrl: "https://guidetojapanese.org/learn/grammar",
     kanaUrl: "https://realkana.com/",
   },
-  grammarIndex: 0,
-  days: {}, // "2026-12-18": { sessions: [{ length, timed }], notes: [] }
+  grammarIndex: 0, // lessons finished, so also the lesson you're on
+  grammarPart: 0, // bookmark inside that lesson
+  checks: {}, // lesson number → the days its questions went well
+  known: 0, // cards studied in the deck, as of the last time Anki was open
+  chapter: 0, // roadmap chapters cleared so far; never goes back down
+  saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
+  lookedUp: false,
+  days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
   current: null, // the session in progress
 };
 
@@ -41,6 +53,11 @@ function load() {
   };
   // A session left open on an earlier day is dropped, not held against you.
   if (s.current && s.current.date !== dateKey()) s.current = null;
+  // Follow the current recipe if its timings changed since the session began.
+  for (const step of s.current?.steps ?? []) {
+    const planned = RECIPES[s.current.length].steps.find(([id]) => id === step.id);
+    if (planned) step.minutes = planned[1];
+  }
   // A clock left running when the tab closed only counts up to the last time it ticked.
   for (const step of s.current?.steps ?? []) {
     if (step.runningSince) {
@@ -54,10 +71,21 @@ function load() {
 
 let state = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+// Another ippo tab saved something: pick it up, or this tab would overwrite it.
+addEventListener("storage", (e) => {
+  if (e.key !== KEY) return;
+  state = load();
+  render();
+});
+
+const WIDE = matchMedia("(min-width: 981px)"); // room for a side column
 
 const ui = {
   view: state.current ? "session" : "home",
-  anki: { status: "checking", decks: [], due: null, reviewed: null, sentences: null },
+  anki: { status: "checking", decks: [], due: null, reviewed: null, words: null },
+  guide: null, // { lesson, part } while reading outside a session
+  lessonsOpen: WIDE.matches,
+  query: "",
   last: null,
 };
 
@@ -84,9 +112,20 @@ const fmt = (sec) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-const WEEKDAY_JP = ["日", "月", "火", "水", "木", "金", "土"];
 const num = (n) => Number(n).toLocaleString("en-US");
-const todayJp = (d = new Date()) => `${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAY_JP[d.getDay()]}）`;
+
+/** Marks Japanese whose meaning here isn't the dictionary's first guess. */
+const gloss = (reading, meaning, word = "") =>
+  `data-gloss="${esc(`${reading}|${meaning}`)}"${word ? ` data-word="${esc(word)}"` : ""}`;
+const datePart = (p) => `<span ${gloss(p.reading, p.meaning, p.word)}>${p.text}</span>`;
+function todayJp() {
+  const { month, day, weekday } = dateParts(new Date());
+  return `${datePart(month)}${datePart(day)}（${datePart(weekday)}）`;
+}
+const episodeTag = (n, extra = "") => `<span class="ep" ${gloss(`だい${n}わ`, `episode ${n}`, `第${n}話`)}>第${n}話${extra}</span>`;
+
+/** Romaji for a word that has a reading, or is kana already; "" when switched off. */
+const romajiOf = (w) => (state.settings.romaji ? romaji(w.reading || w.word) : "");
 
 /** Every day you studied is an episode. */
 const episodes = () => Object.values(state.days).filter((d) => d.sessions?.length).length;
@@ -98,7 +137,7 @@ const elapsed = (step) => step.elapsed + (step.runningSince ? (Date.now() - step
 const target = () => state.settings.targets[state.current?.length ?? 30];
 
 function startClock(step) {
-  if (step && !step.runningSince) step.runningSince = Date.now();
+  if (step && !STEPS[step.id].untimed && !step.runningSince) step.runningSince = Date.now();
 }
 function stopClock(step) {
   if (step?.runningSince) {
@@ -112,9 +151,123 @@ const ICONS = {
   moon: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
 };
 
+/* ---------- progress ---------- */
+
+const statusOf = (i) => lessonStatus(LESSONS[i], i < state.grammarIndex, state.checks[i]);
+const learned = () => LESSONS.filter((_, i) => statusOf(i) === "learned").length;
+const have = () => ({ words: state.known, lessons: learned(), days: episodes() });
+const cleared = () => Math.max(state.chapter, chaptersCleared(have()));
+const chapterNow = () => Math.min(cleared(), CHAPTERS.length - 1);
+
+/* ---------- the grammar guide ---------- */
+
+const lessons = new Map(); // lesson number → its JSON, "loading" or "failed"
+
+const fetchLesson = (i) =>
+  fetch(`/guide/${String(i).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no lesson"))));
+
+function lessonText(i) {
+  if (!lessons.has(i)) {
+    lessons.set(i, "loading");
+    fetchLesson(i)
+      .catch(() => "failed")
+      .then((data) => {
+        lessons.set(i, data);
+        render();
+      });
+  }
+  return lessons.get(i);
+}
+
+/** Where you're reading: the session and the bookmark share a place, browsing has its own. */
+const readingAt = () =>
+  ui.view === "guide" && ui.guide ? ui.guide : { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+
+function readTo(lesson, part) {
+  const onBookmark = lesson === state.grammarIndex;
+  if (part >= LESSONS[lesson].parts) {
+    if (onBookmark) {
+      state.grammarIndex++;
+      state.grammarPart = 0;
+    }
+    if (ui.view === "guide") ui.guide = { lesson: Math.min(lesson + 1, LESSONS.length - 1), part: 0 };
+  } else {
+    if (onBookmark) state.grammarPart = part;
+    if (ui.view === "guide") ui.guide = { lesson, part };
+  }
+  save();
+}
+
+/* ---------- the grammar check ---------- */
+
+const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
+
+/** Asks about the next lesson in line; with none left, on to reading or the next step. */
+async function nextCheck() {
+  const s = state.current;
+  const lesson = s.toCheck.shift();
+  if (lesson === undefined) {
+    s.check = null;
+    if (s.readingDone) return finishStep("done");
+    save();
+    return render();
+  }
+  try {
+    const { examples } = await fetchLesson(lesson);
+    if (state.current !== s) return; // the session ended meanwhile
+    const questions = [...examples].sort(() => Math.random() - 0.5).slice(0, QUESTIONS);
+    s.check = { lesson, questions, at: 0, shown: false, missed: 0 };
+  } catch {
+    return nextCheck(); // it stays due, so it comes back another day
+  }
+  save();
+  showTop(".quiz");
+}
+
+function startGrammar() {
+  const s = state.current;
+  if (s.toCheck) return; // already under way before a reload
+  s.toCheck = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, s.date).slice(0, REVIEWS_PER_SESSION);
+  if (s.toCheck.length) nextCheck();
+}
+
+function answer(gotIt) {
+  const s = state.current;
+  const c = s.check;
+  if (!gotIt) c.missed++;
+  c.at++;
+  c.shown = false;
+  if (c.at < c.questions.length) {
+    save();
+    return render();
+  }
+  if (!c.missed) {
+    const days = (state.checks[c.lesson] ||= []);
+    if (!days.includes(s.date)) days.push(s.date);
+    if (statusOf(c.lesson) === "learned") (s.learned ||= []).push(c.lesson);
+  }
+  nextCheck();
+}
+
+function showTop(selector) {
+  render();
+  const top = document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+  window.scrollTo({ top: Math.max(0, scrollY + top - 24) });
+}
+
 /* ---------- anki ---------- */
 
+/** Counts for the roadmap; kept so it still shows when Anki is closed. */
+async function countKnown() {
+  if (ui.anki.status !== "ok" || !state.settings.deck) return;
+  try {
+    state.known = await anki.studiedCards(state.settings.deck);
+    save();
+  } catch {}
+}
+
 async function refreshAnki({ connect = false } = {}) {
+  const newlyConnected = connect || ui.anki.status !== "ok";
   const a = ui.anki;
   if (connect || a.status !== "ok") {
     a.status = await anki.connect();
@@ -131,21 +284,30 @@ async function refreshAnki({ connect = false } = {}) {
   try {
     a.reviewed = await anki.reviewedToday();
     a.due = state.settings.deck ? await anki.deckDue(state.settings.deck) : null;
+    if (newlyConnected) await countKnown();
   } catch {
     a.status = "offline";
   }
   render();
 }
 
-async function loadSentences() {
-  ui.anki.sentences = "loading";
+async function loadWords() {
+  ui.anki.words = "loading";
+  if (ui.anki.status !== "ok") await refreshAnki(); // Anki may have been opened since
   render();
   try {
-    ui.anki.sentences = await anki.sentencesToSpeak(state.settings.deck);
+    ui.anki.words = state.settings.deck ? await anki.wordsToUse(state.settings.deck) : [];
   } catch {
-    ui.anki.sentences = [];
+    ui.anki.words = [];
   }
   render();
+}
+
+/** The grammar lesson to practice: the one from this session, else the last one finished. */
+function lessonToUse() {
+  if (state.settings.kanaMode) return null;
+  const lesson = LESSONS[state.current?.lesson ?? state.grammarIndex - 1];
+  return lesson && lesson.chapter !== "Writing system" ? lesson : null;
 }
 
 /* ---------- actions ---------- */
@@ -158,8 +320,11 @@ function go(view) {
   } else if (view === "session" && ui.view !== "session" && step) {
     startClock(step);
     save();
-    if (step.id === "speak" && !Array.isArray(ui.anki.sentences)) onStepEnter();
+    if (step.id === "speak" && !ui.anki.words?.length) onStepEnter();
   }
+  hideLookup();
+  if (view === "guide") ui.guide = { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+  if (view === "words") loadDictionary().then(render, render);
   ui.view = view;
   render();
   window.scrollTo({ top: 0 });
@@ -169,7 +334,6 @@ function startSession(length) {
   state.current = {
     date: dateKey(),
     length,
-    note: "",
     steps: RECIPES[length].steps.map(([id, minutes]) => ({
       id: id === "grammar" && state.settings.kanaMode ? "kana" : id,
       minutes,
@@ -189,6 +353,7 @@ function finishStep(status) {
   if (!step) return;
   stopClock(step);
   step.status = status;
+  if (step.id === "anki") countKnown();
   const next = activeStep();
   if (next) {
     startClock(next);
@@ -202,18 +367,36 @@ function finishStep(status) {
 
 function onStepEnter() {
   const step = activeStep();
-  if (step?.id === "speak" && ui.anki.status === "ok" && state.settings.deck) loadSentences();
+  if (step?.id === "speak") loadWords();
   if (step?.id === "anki") refreshAnki();
+  if (step?.id === "grammar") startGrammar();
 }
 
 function finishSession() {
   const s = state.current;
+  if (!s.steps.some((st) => st.status === "done")) {
+    state.current = null; // everything was skipped, so there's nothing to stamp
+    save();
+    return go("home");
+  }
+  const before = { exp: totalExp(state.days), chapter: state.chapter };
   const day = (state.days[s.date] ||= { sessions: [], notes: [] });
   const timed = Math.round(s.steps.reduce((sum, st) => sum + st.elapsed, 0) / 60);
-  day.sessions.push({ length: s.length, timed });
-  if (s.note.trim()) day.notes.push(s.note.trim());
-  ui.last = { length: s.length, timed, firstToday: day.sessions.length === 1, episode: episodes() };
+  const exp = s.steps.reduce((sum, st) => sum + (st.status === "done" ? st.minutes : 0), 0);
+  day.sessions.push({ length: s.length, timed, exp });
   state.current = null;
+  const chapter = cleared();
+  ui.last = {
+    length: s.length,
+    exp,
+    from: levelFor(before.exp),
+    to: levelFor(before.exp + exp),
+    clearedChapter: chapter > before.chapter ? chapter - 1 : null,
+    firstToday: day.sessions.length === 1,
+    episode: episodes(),
+    learned: s.learned ?? [],
+  };
+  state.chapter = chapter;
   save();
   go("done");
 }
@@ -238,14 +421,55 @@ const actions = {
     save();
     render();
   },
-  "grammar-read": () => {
-    state.grammarIndex = Math.min(state.grammarIndex + 1, TAE_KIM.length - 1);
+  "read-next": () => {
+    const { lesson, part } = readingAt();
+    const last = part + 1 >= LESSONS[lesson].parts;
+    readTo(lesson, part + 1);
+    if (last && ui.view === "session") {
+      const s = state.current;
+      s.lesson = lesson;
+      s.readingDone = true;
+      s.toCheck = statusOf(lesson) === "read" ? [lesson] : [];
+      nextCheck();
+    } else showTop(".reader");
+  },
+  "read-back": () => {
+    const { lesson, part } = readingAt();
+    readTo(lesson, part - 1);
+    showTop(".reader");
+  },
+  reveal: () => {
+    state.current.check.shown = true;
+    save();
+    render();
+  },
+  "got-it": () => answer(true),
+  "not-yet": () => answer(false),
+  "open-lesson": (el) => {
+    const lesson = Number(el.dataset.i);
+    ui.guide = { lesson, part: lesson === state.grammarIndex ? state.grammarPart : 0 };
+    if (!WIDE.matches) ui.lessonsOpen = false;
+    showTop(".reader");
+  },
+  "read-stop": () => {
+    state.current.lesson = state.grammarIndex;
     finishStep("done");
   },
-  "grammar-partial": () => finishStep("done"),
+  "read-retry": () => {
+    lessons.delete(readingAt().lesson);
+    render();
+  },
+  forget: (el) => {
+    state.saved = state.saved.filter((w) => w.word !== el.dataset.word || w.reading !== el.dataset.reading);
+    save();
+    render();
+  },
+  keep: (el) => {
+    savedWords.toggle(ui.results[Number(el.dataset.i)]);
+  },
   "open-anki": () => anki.openReviews(state.settings.deck).catch(() => {}),
   "retry-anki": () => refreshAnki({ connect: true }),
-  "more-sentences": () => loadSentences(),
+  "more-words": () => loadWords(),
   theme: () => {
     state.settings.theme = effectiveTheme() === "dark" ? "light" : "dark";
     save();
@@ -268,12 +492,33 @@ document.addEventListener("click", (e) => {
   actions[el.dataset.action]?.(el);
 });
 
+// "toggle" doesn't bubble, so catch it on the way down.
+document.addEventListener("toggle", (e) => e.target.matches?.(".lessons") && (ui.lessonsOpen = e.target.open), true);
+
 document.addEventListener("input", (e) => {
-  if (e.target.id === "note" && state.current) {
-    state.current.note = e.target.value;
-    save();
+  if (e.target.id === "search") {
+    ui.query = e.target.value;
+    document.getElementById("results").innerHTML = resultsList();
   }
 });
+
+const sameWord = (a) => (b) => a.word === b.word && a.reading === b.reading;
+const savedWords = {
+  romaji: romajiOf,
+  has: (entry) => state.saved.some(sameWord(entry)),
+  toggle(entry) {
+    if (this.has(entry)) state.saved = state.saved.filter((w) => !sameWord(entry)(w));
+    else state.saved.unshift({ word: entry.word, reading: entry.reading, meanings: entry.meanings });
+    save();
+    if (ui.view === "words") render();
+  },
+  used() {
+    if (state.lookedUp) return;
+    state.lookedUp = true; // the tip has done its job
+    save();
+  },
+};
+installLookup(savedWords);
 
 document.addEventListener("change", (e) => {
   const el = e.target;
@@ -281,18 +526,21 @@ document.addEventListener("change", (e) => {
   if (el.name === "deck") {
     s.deck = el.value;
     ui.anki.due = null;
-    refreshAnki();
+    countKnown().then(() => refreshAnki());
   } else if (el.name?.startsWith("target-")) {
     s.targets[el.name.slice(7)] = Math.max(1, Math.round(Number(el.value) || 1));
   } else if (el.name === "kanaMode") {
     s.kanaMode = el.checked;
+  } else if (el.name === "romaji") {
+    s.romaji = el.checked;
   } else if (el.name === "theme") {
     s.theme = el.value;
     applyTheme();
   } else if (el.name === "grammarIndex") {
     state.grammarIndex = Number(el.value);
-  } else if (el.name === "grammarUrl" || el.name === "kanaUrl") {
-    s[el.name] = el.value.trim() || DEFAULTS.settings[el.name];
+    state.grammarPart = 0;
+  } else if (el.name === "kanaUrl") {
+    s.kanaUrl = el.value.trim() || DEFAULTS.settings.kanaUrl;
   } else return;
   save();
   render();
@@ -304,15 +552,17 @@ function header() {
   const a = ui.anki.status;
   const label = { ok: "Anki connected", checking: "Looking for Anki", offline: "Anki not running", denied: "Anki blocked this page" }[a];
   const dark = effectiveTheme() === "dark";
+  const link = (view, name) =>
+    `<button class="link ${ui.view === view ? "on" : ""}" ${ui.view === view ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
   return `
     <header class="top">
       <button class="brand" data-action="nav" data-to="home" aria-label="ippo, home">
         <span class="brand-mark">歩</span><span class="brand-word">ippo</span>
       </button>
       <nav>
+        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("words", "Words")}${link("settings", "Settings")}
         <span class="anki-dot ${a}" title="${label}" role="status" aria-label="${label}"><i></i>Anki</span>
         <button class="icon" data-action="theme" aria-label="${dark ? "Switch to light mode" : "Switch to dark mode"}" title="${dark ? "Light mode" : "Dark mode"}">${dark ? ICONS.sun : ICONS.moon}</button>
-        <button class="link ${ui.view === "settings" ? "on" : ""}" data-action="nav" data-to="settings">Settings</button>
       </nav>
     </header>`;
 }
@@ -344,6 +594,54 @@ function ankiStrip() {
     </section>`;
 }
 
+const chapterName = (c) => `<span class="jp" ${gloss(c.reading, c.name)}>${c.jp}</span>`;
+
+function goalRows(chapter) {
+  return `<ul class="goals">${goalsOf(chapter, have())
+    .map(
+      (g) => `<li class="${g.done ? "met" : ""}">
+        <span>${g.name}</span><span class="n">${g.done ? "✓ " : ""}${num(g.now)} / ${num(g.need)}</span>
+        <div class="progress ${g.done ? "full" : ""}"><span style="width:${(g.now / g.need) * 100}%"></span></div></li>`,
+    )
+    .join("")}</ul>`;
+}
+
+/** Level and current chapter, like a status window in an RPG. */
+function statusCard() {
+  const lv = levelFor(totalExp(state.days));
+  const c = CHAPTERS[chapterNow()];
+  return `
+    <section class="status">
+      <div class="lv">
+        <span class="lv-n">Lv. <b>${lv.level}</b></span>
+        <div class="progress exp"><span style="width:${(lv.into / lv.need) * 100}%"></span></div>
+        <span class="cap">${lv.into} / ${lv.need} EXP</span>
+      </div>
+      <p class="chapter-name"><span class="no">${c.no}</span> ${chapterName(c)} <span class="muted">${c.name}</span></p>
+      ${goalRows(chapterNow())}
+      <button class="link" data-action="nav" data-to="roadmap">See the whole road</button>
+    </section>`;
+}
+
+function roadmapView() {
+  const done = cleared();
+  return `
+    <section class="hello"><h1>Roadmap <span class="jp h1-jp" ${gloss("みちのり", "the road, the journey")}>道のり</span></h1></section>
+    <ol class="road">
+      ${CHAPTERS.map((c, i) => {
+        const where = i < done ? "past" : i === done ? "now" : "ahead";
+        return `
+        <li class="${where}">
+          <span class="stone">${where === "past" ? "済" : "一二三四五"[i]}</span>
+          <div>
+            <h2>${chapterName(c)} <small>${c.name}</small></h2>
+            ${where === "past" ? "" : goalRows(i)}
+          </div>
+        </li>`;
+      }).join("")}
+    </ol>`;
+}
+
 function calendar() {
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -368,7 +666,7 @@ function calendar() {
   return `
     <section class="cal">
       <div class="cal-head">
-        <h2>${now.toLocaleString("en-US", { month: "long" })} <span class="jp">${now.getMonth() + 1}月</span></h2>
+        <h2>${now.toLocaleString("en-US", { month: "long" })} <span class="jp">${datePart(dateParts(now).month)}</span></h2>
         <p>${practiced} ${practiced === 1 ? "day" : "days"} · ${minutes} min</p>
       </div>
       <div class="dow">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span>${d}</span>`).join("")}</div>
@@ -395,13 +693,13 @@ function resumeCard() {
 }
 
 function homeView() {
-  const lesson = TAE_KIM[state.grammarIndex];
+  const at = Math.min(state.grammarIndex, LESSONS.length - 1);
   const done = stampedToday();
   return `
     <section class="hello">
-      <p class="date"><span class="ep">第${episodeNow()}話</span><span class="jp">${todayJp()}</span></p>
+      <p class="date">${episodeTag(episodeNow())}<span class="jp">${todayJp()}</span></p>
       <h1>${state.current ? "Pick up where you left off?" : done ? "Done for today." : "How long today?"}</h1>
-      ${done && !state.current ? `<p class="sub">Another session counts as <span class="jp">おまけ</span>, a bonus.</p>` : ""}
+      ${done && !state.current ? `<p class="sub">Another session counts as <span class="jp" ${gloss("", "a bonus, an extra")}>おまけ</span>, a bonus.</p>` : ""}
       <span class="tate" aria-hidden="true">一歩ずつ</span>
     </section>
 
@@ -426,20 +724,20 @@ function homeView() {
 
     ${ankiStrip()}
 
-    <p class="next-up">
-      <span class="label">${state.settings.kanaMode ? "Kana mode" : "Grammar"}</span>
-      ${
-        state.settings.kanaMode
-          ? `<span>Drilling kana instead of grammar</span>`
-          : `<span>${esc(lesson.title)}</span><span class="muted">${state.grammarIndex + 1}/${TAE_KIM.length}</span>`
-      }
-    </p>
+    ${
+      state.settings.kanaMode
+        ? `<p class="next-up"><span class="label">Kana mode</span><span>Drilling kana instead of grammar</span></p>`
+        : `<button class="next-up" data-action="nav" data-to="guide">
+            <span class="label">Grammar</span><span class="lesson-link">${esc(LESSONS[at].title)}</span>
+            <span class="muted">${at + 1}/${LESSONS.length}</span></button>`
+    }
     </div>
-    <aside class="col-side">${calendar()}</aside>
+    <aside class="col-side">${statusCard()}${calendar()}</aside>
     </div>`;
 }
 
 function timerRow(step) {
+  if (STEPS[step.id].untimed) return "";
   const over = elapsed(step) >= step.minutes * 60;
   return `
     <div class="timer ${over ? "over" : ""}">
@@ -473,17 +771,12 @@ function stepBody(step) {
           <button class="btn ${reached ? "primary" : "ghost"}" data-action="done">Next</button>
         </div>`;
     }
-    case "grammar": {
-      const lesson = TAE_KIM[state.grammarIndex];
-      return `
-        <p class="lesson"><span class="muted">${esc(lesson.chapter)} · ${state.grammarIndex + 1}/${TAE_KIM.length}</span><strong>${esc(lesson.title)}</strong></p>
-        <p class="hint">Read it once. Don't try to memorize it.</p>
-        <div class="row">
-          <a class="btn ghost" href="${esc(s.grammarUrl)}" target="_blank" rel="noopener">Open Tae Kim ↗</a>
-          <button class="btn primary" data-action="grammar-read">Finished lesson</button>
-        </div>
-        <button class="link" data-action="grammar-partial">Not finished, keep it for next time</button>`;
-    }
+    case "grammar":
+      if (state.current.check) return checkCard(state.current.check);
+      if (state.grammarIndex < LESSONS.length) return reader();
+      return `<p>You've read the whole guide. Reread a lesson that still feels shaky.</p>
+        <div class="row"><button class="btn primary" data-action="done">Done</button>
+        <button class="btn ghost" data-action="nav" data-to="guide">Pick a lesson</button></div>`;
     case "kana":
       return `
         <p class="hint">Hiragana and katakana until they're quick again.</p>
@@ -492,28 +785,135 @@ function stepBody(step) {
           <button class="btn primary" data-action="done">Done</button>
         </div>`;
     case "speak": {
-      const list = a.sentences;
-      let body = `<p class="hint">Pick 3 sentences from today's cards.</p>`;
-      if (list === "loading") body = `<p class="muted">…</p>`;
-      else if (Array.isArray(list) && list.length)
-        body = `<ul class="bubbles">${list
-          .map((x) => `<li><span class="jp">${esc(x.jp)}</span>${x.meaning ? `<small>${esc(x.meaning)}</small>` : ""}</li>`)
+      const list = a.words;
+      const lesson = lessonToUse();
+      const ready = Array.isArray(list) && list.length > 0;
+      let words = "";
+      if (list === "loading") words = `<p class="muted">…</p>`;
+      else if (ready)
+        words = `<ul class="words">${list
+          .map(
+            (w) => `<li><span class="jp">${esc(w.word)}</span>${w.reading ? `<small class="jp">${esc(w.reading)}</small>` : ""}${romajiOf(w) ? `<small class="romaji">${esc(romajiOf(w))}</small>` : ""}<small>${esc(w.meaning)}</small></li>`,
+          )
           .join("")}</ul>`;
       return `
-        ${body}
-        <p class="hint">Each one out loud, 3×. Copy the card audio. Then one sentence of your own.</p>
+        ${words}
+        <p class="hint">${ready || list === "loading" ? "Say a new sentence with each word." : "Pick 3 words from today's cards and say a new sentence with each."}</p>
+        ${lesson ? `<p class="hint">Try to use: <em>${esc(lesson.title)}</em></p>` : ""}
         <div class="row">
           <button class="btn primary" data-action="done">Done</button>
-          ${Array.isArray(list) && list.length ? `<button class="btn ghost" data-action="more-sentences">Shuffle</button>` : ""}
+          ${ready ? `<button class="btn ghost" data-action="more-words">Other words</button>` : list === "loading" ? "" : `<button class="btn ghost" data-action="more-words">Get words from Anki</button>`}
         </div>`;
     }
-    case "immerse":
+    case "immerse": {
+      const { text, links } = CHAPTERS[chapterNow()].enjoy;
       return `
-        <p class="hint">Something Japanese you actually enjoy. Japanese subs if you can.</p>
-        <input id="note" class="input" type="text" maxlength="200" aria-label="What did you watch or read? (optional)" placeholder="What did you watch? (optional)" value="${esc(state.current.note)}">
-        <div class="row"><button class="btn primary" data-action="done">Done</button></div>`;
+        <p class="enjoy">${esc(text)}</p>
+        <div class="row">
+          <button class="btn primary" data-action="done">Done</button>
+          ${links.map(([name, url]) => `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${esc(name)} ↗</a>`).join("")}
+        </div>`;
+    }
   }
   return "";
+}
+
+function checkCard({ lesson, questions, at, shown }) {
+  const [ja, en] = questions[at];
+  return `
+    <section class="quiz">
+      <p class="lesson"><span class="muted">Check · ${at + 1} of ${questions.length}</span><strong>${esc(LESSONS[lesson].title)}</strong></p>
+      <p class="ask">${esc(en)}</p>
+      ${
+        shown
+          ? `<p class="answer jp">${ja}</p>
+             <div class="row"><button class="btn primary" data-action="got-it">Got it</button><button class="btn ghost" data-action="not-yet">Not yet</button></div>`
+          : `<p class="hint">Say it in Japanese. Close counts.</p>
+             <div class="row"><button class="btn primary" data-action="reveal">Show answer</button></div>`
+      }
+    </section>`;
+}
+
+function reader() {
+  const { lesson, part } = readingAt();
+  const { chapter, title, parts } = LESSONS[lesson];
+  const inSession = ui.view === "session";
+  const data = lessonText(lesson);
+  const head = `
+    <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong></p>
+    <div class="pips" role="img" aria-label="Part ${part + 1} of ${parts}">${Array.from({ length: parts }, (_, i) => `<i class="${i <= part ? "on" : ""}"></i>`).join("")}</div>`;
+  if (data === "loading") return `<article class="reader">${head}<p class="muted">…</p></article>`;
+  if (data === "failed")
+    return `<article class="reader">${head}<p>The lesson didn't load. Is ippo still running?</p>
+      <div class="row"><button class="btn ghost" data-action="read-retry">Try again</button></div></article>`;
+  const now = data.parts[Math.min(part, data.parts.length - 1)];
+  const last = part + 1 >= parts;
+  return `
+    <article class="reader">
+      ${head}
+      ${state.lookedUp ? "" : `<p class="tip">Click a Japanese word to see what it means. On a button, right-click it.</p>`}
+      ${now.title === title ? "" : `<h2>${esc(now.title)}</h2>`}
+      <div class="guide">${now.html}</div>
+      <div class="row">
+        <button class="btn primary" data-action="read-next">${last ? "Finish lesson" : "Next part"}</button>
+        ${inSession ? `<button class="btn ghost" data-action="read-stop">Stop here for today</button>` : ""}
+        ${part > 0 ? `<button class="link" data-action="read-back">Previous part</button>` : ""}
+      </div>
+      <p class="credit">From <a href="https://guidetojapanese.org/learn/grammar" target="_blank" rel="noopener">Tae Kim's Guide to Learning Japanese</a>,
+        <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>. Reformatted into short parts.</p>
+    </article>`;
+}
+
+const MARKS = { learned: ["済", "learned"], read: ["✓", "read"], new: ["", ""] };
+
+function lessonList() {
+  const at = readingAt().lesson;
+  const sections = [...new Set(LESSONS.map((l) => l.chapter))];
+  const item = (l, i) => {
+    const status = statusOf(i);
+    const [mark, name] = MARKS[status];
+    return `<li><button class="${status}" ${i === at ? 'aria-current="true"' : ""} data-action="open-lesson" data-i="${i}">
+      <span class="mark" ${name ? `title="${name}" role="img" aria-label="${name}"` : ""}>${mark}</span><span>${esc(l.title)}</span></button></li>`;
+  };
+  return `
+    <details class="lessons" ${ui.lessonsOpen ? "open" : ""}>
+      <summary>Lessons <span class="muted">${learned()} learned of ${LESSONS.length}</span></summary>
+      <div>${sections
+        .map((name) => `<h3>${esc(name)}</h3><ul>${LESSONS.map((l, i) => (l.chapter === name ? item(l, i) : "")).join("")}</ul>`)
+        .join("")}</div>
+    </details>`;
+}
+
+const guideView = () => `<div class="guide-grid">${lessonList()}${reader()}</div>`;
+
+function wordRow(w, button) {
+  return `<li><div><b class="jp">${esc(w.word)}</b>${w.reading ? `<span class="jp">${esc(w.reading)}</span>` : ""}${romajiOf(w) ? `<span class="romaji">${esc(romajiOf(w))}</span>` : ""}<p>${esc(w.meanings.join(" / "))}</p></div>${button}</li>`;
+}
+
+function resultsList() {
+  ui.results = search(ui.query);
+  if (!ui.query.trim()) return "";
+  if (!ui.results.length) return `<p class="muted">Nothing found for “${esc(ui.query)}”.</p>`;
+  return `<ul class="word-list">${ui.results
+    .map((w, i) => wordRow(w, `<button class="btn ghost sm" data-action="keep" data-i="${i}">${savedWords.has(w) ? "Remove" : "Save"}</button>`))
+    .join("")}</ul>`;
+}
+
+function wordsView() {
+  return `
+    <section class="hello"><h1>Words <span class="jp h1-jp" ${gloss("たんごちょう", "vocabulary notebook")}>単語帳</span></h1></section>
+    <input id="search" class="input" type="text" autocomplete="off" aria-label="Search the dictionary" placeholder="Search in Japanese or English" value="${esc(ui.query)}">
+    <div id="results">${resultsList()}</div>
+    <h2 class="saved-head">Saved <span class="muted">${state.saved.length}</span></h2>
+    ${
+      state.saved.length
+        ? `<ul class="word-list">${state.saved
+            .map((w) => wordRow(w, `<button class="link" data-action="forget" data-word="${esc(w.word)}" data-reading="${esc(w.reading)}" aria-label="Remove ${esc(w.word)}">Remove</button>`))
+            .join("")}</ul>`
+        : `<p class="muted">Click any Japanese word in ippo and save it. It shows up here.</p>`
+    }
+    <p class="credit">Dictionary: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project" target="_blank" rel="noopener">JMdict</a> by the EDRDG,
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>`;
 }
 
 function sessionView() {
@@ -523,7 +923,7 @@ function sessionView() {
   const active = activeStep();
   return `
     <section class="hello">
-      <p class="date"><span class="ep">第${episodeNow()}話</span>${r.name} · ${s.length} min</p>
+      <p class="date">${episodeTag(episodeNow())}${r.name} · ${s.length} min</p>
       <h1>${active ? esc(STEPS[active.id].title) : ""} <span class="jp h1-jp">${active ? STEPS[active.id].jp : ""}</span></h1>
     </section>
     <ol class="steps-list">
@@ -532,11 +932,11 @@ function sessionView() {
           const info = STEPS[step.id];
           const isActive = step === active;
           return `
-          <li class="step ${step.status} ${isActive ? "active" : ""}">
+          <li class="step step-${step.id} ${step.status} ${isActive ? "active" : ""}">
             <div class="step-head">
               <span class="num">${step.status === "done" ? "✓" : step.status === "skipped" ? "–" : i + 1}</span>
               <span class="t">${esc(info.title)}</span>
-              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `<span class="m">${step.minutes} min</span>`}
+              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `<span class="m">${info.untimed ? "no timer" : `${step.minutes} min`}</span>`}
             </div>
             ${isActive ? `<div class="step-body">${timerRow(step)}${stepBody(step)}</div>` : ""}
           </li>`;
@@ -550,16 +950,34 @@ function sessionView() {
 }
 
 function doneView() {
-  const l = ui.last || { length: 30, timed: 0, firstToday: true, episode: episodes() };
-  const r = RECIPES[l.length];
+  const l = ui.last;
+  if (!l) return homeView();
+  const up = l.to.level > l.from.level;
+  const chapter = l.clearedChapter === null ? null : CHAPTERS[l.clearedChapter];
+  const next = chapter && CHAPTERS[l.clearedChapter + 1];
+  const big = up || chapter;
   return `
-    <section class="done-view">
-      <div class="hanko" aria-hidden="true">済</div>
-      <p class="ep big">第${l.episode}話${l.firstToday ? "" : " · おまけ"}</p>
-      <h1 class="jp">おつかれさま</h1>
-      <p class="muted">${r.name} · ${l.timed ? `${l.timed} min` : `${l.length} min`}</p>
+    <section class="done-view ${big ? "big-day" : ""}">
+      ${big ? `<div class="burst" aria-hidden="true"></div>` : ""}
+      <div class="hanko" ${gloss("すみ", "done, finished")}>済</div>
+      <p class="ep-line">${episodeTag(l.episode, l.firstToday ? "" : " · おまけ")}</p>
+      <h1 class="jp" ${gloss("", "good work today (said after finishing something)")}>おつかれさま</h1>
+      ${
+        chapter
+          ? `<p class="banner"><span class="jp" ${gloss("かん", "the end (of a story)")} data-word="完">${chapter.no} 完</span></p>
+             <p class="muted">${next ? `Next: ${next.no} ${chapterName(next)}, ${next.name}` : "You reached the end of the road."}</p>`
+          : up
+            ? `<p class="banner"><span class="jp">レベルアップ！</span></p>`
+            : ""
+      }
+      ${l.learned.map((i) => `<p class="learned"><span class="tag ok">Learned</span> ${esc(LESSONS[i].title)}</p>`).join("")}
+      <div class="lv lv-done">
+        <span class="lv-n">Lv. <b>${l.to.level}</b></span>
+        <div class="progress exp"><span style="--from:${up ? 0 : (l.from.into / l.from.need) * 100}%;width:${(l.to.into / l.to.need) * 100}%"></span></div>
+        <span class="cap">+${l.exp} EXP</span>
+      </div>
       <button class="btn primary" data-action="nav" data-to="home">Home</button>
-      <span class="tsuzuku" aria-hidden="true">つづく</span>
+      <span class="tsuzuku" ${gloss("", "to be continued")}>つづく</span>
     </section>`;
 }
 
@@ -588,14 +1006,14 @@ function settingsView() {
       <div class="group">
         <h2>Grammar</h2>
         <label class="field"><span>Current Tae Kim lesson</span>
-          <select name="grammarIndex">${TAE_KIM.map(
+          <select name="grammarIndex">${LESSONS.map(
             (l, i) => `<option value="${i}" ${i === state.grammarIndex ? "selected" : ""}>${i + 1}. ${esc(l.title)}</option>`,
           ).join("")}</select></label>
-        <label class="field"><span>Guide link</span><input type="url" name="grammarUrl" value="${esc(s.grammarUrl)}"></label>
       </div>
       <div class="group">
         <h2>Kana</h2>
         <label class="check"><input type="checkbox" name="kanaMode" ${s.kanaMode ? "checked" : ""}> Drill kana instead of grammar</label>
+        <label class="check"><input type="checkbox" name="romaji" ${s.romaji ? "checked" : ""}> Show romaji under readings</label>
         <label class="field"><span>Kana drill link</span><input type="url" name="kanaUrl" value="${esc(s.kanaUrl)}"></label>
       </div>
       <div class="group">
@@ -613,12 +1031,19 @@ function settingsView() {
 const root = document.getElementById("app");
 
 function render() {
-  const view = { home: homeView, session: sessionView, done: doneView, settings: settingsView }[ui.view];
+  const view = { home: homeView, session: sessionView, done: doneView, settings: settingsView, roadmap: roadmapView, guide: guideView, words: wordsView }[ui.view];
   const active = document.activeElement;
-  const focused = active?.id;
+  const focused = active?.id ? `#${active.id}` : active?.name ? `[name="${active.name}"]` : "";
   const caret = focused && active.type === "text" ? active.selectionStart : null;
+  const listAt = document.querySelector(".lessons > div")?.scrollTop;
   root.innerHTML = header() + `<main class="view view-${ui.view}">${view()}</main>`;
-  const again = focused && document.getElementById(focused);
+  const list = document.querySelector(".lessons > div");
+  if (list) {
+    // Keep the lesson list where it was; on arrival, show the lesson you're on.
+    const current = list.querySelector("[aria-current]");
+    list.scrollTop = listAt ?? current.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 2;
+  }
+  const again = focused && document.querySelector(focused);
   if (again) {
     again.focus();
     if (caret !== null) again.setSelectionRange(caret, caret);

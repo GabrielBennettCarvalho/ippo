@@ -27,6 +27,8 @@ export async function connect() {
 
 export const deckNames = () => invoke("deckNames");
 export const reviewedToday = () => invoke("getNumCardsReviewedToday");
+/** How many of the deck's cards you have started learning. */
+export const studiedCards = (deck) => invoke("findCards", { query: `${quote(deck)} -is:new` }).then((ids) => ids.length);
 export const openReviews = (deck) => invoke("guiDeckReview", { name: deck });
 
 /** Due counts for one deck (including its subdecks). */
@@ -61,31 +63,34 @@ function shuffle(list) {
 }
 
 /**
- * A few example sentences to read aloud: from cards reviewed today if there are
- * any, otherwise from any card already in review. Picks a field whose name
- * says "sentence"; falls back to any longer field that contains Japanese.
+ * A few words to build new sentences with: from cards reviewed today if there are
+ * enough, otherwise from any card already studied. Picks the field named like
+ * "Word" or "Vocabulary"; falls back to the shortest field that contains Japanese.
  */
-export async function sentencesToSpeak(deck, count = 3) {
+export async function wordsToUse(deck, count = 3) {
   let ids = await invoke("findCards", { query: `${quote(deck)} rated:1` });
-  if (ids.length < count) ids = await invoke("findCards", { query: `${quote(deck)} is:review` });
+  if (ids.length < count) ids = await invoke("findCards", { query: `${quote(deck)} -is:new` });
   if (!ids.length) return [];
   const cards = await invoke("cardsInfo", { cards: shuffle(ids).slice(0, 25) });
 
   const out = [];
   const seen = new Set();
   for (const card of cards) {
-    const fields = Object.entries(card.fields).map(([name, f]) => [name, clean(f.value)]);
-    const named = fields.find(([n, v]) => /sentence|例文/i.test(n) && !/meaning|english|translation|audio|reading|furigana|kana/i.test(n) && HAS_JAPANESE.test(v));
-    const any = fields.find(([, v]) => HAS_JAPANESE.test(v) && v.length >= 6);
-    const jp = (named || any)?.[1];
-    if (!jp || seen.has(jp)) continue;
-    const isMeaning = ([n, v]) => /meaning|english|translation/i.test(n) && v && !HAS_JAPANESE.test(v);
-    const meaning =
-      (named && fields.find((f) => /sentence|例文/i.test(f[0]) && isMeaning(f))?.[1]) ||
-      fields.find(isMeaning)?.[1] ||
-      "";
-    seen.add(jp);
-    out.push({ jp, meaning });
+    const fields = Object.entries(card.fields)
+      .map(([name, f]) => [name, clean(f.value)])
+      .filter(([, v]) => v);
+    const japanese = fields.filter(([, v]) => HAS_JAPANESE.test(v));
+    const named = japanese.find(
+      ([n]) => /word|vocab|expression/i.test(n) && !/meaning|english|translation|audio|reading|furigana|kana|sentence|notes/i.test(n),
+    );
+    const word = (named || japanese.sort((a, b) => a[1].length - b[1].length)[0])?.[1];
+    if (!word || seen.has(word)) continue;
+
+    const meanings = fields.filter(([n, v]) => /meaning|english|translation/i.test(n) && !HAS_JAPANESE.test(v));
+    const meaning = (meanings.find(([n]) => !/sentence/i.test(n)) || [])[1] || "";
+    const reading = fields.find(([n, v]) => /reading/i.test(n) && !/sentence/i.test(n) && v !== word)?.[1] || "";
+    seen.add(word);
+    out.push({ word, reading, meaning });
     if (out.length === count) break;
   }
   return out;
