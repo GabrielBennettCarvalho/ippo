@@ -85,6 +85,7 @@ const ui = {
   anki: { status: "checking", decks: [], due: null, reviewed: null, words: null },
   guide: null, // { lesson, part } while reading outside a session
   lessonsOpen: WIDE.matches,
+  section: null, // the lesson list's open section; null follows the lesson on screen
   query: "",
   last: null,
 };
@@ -191,6 +192,7 @@ function readTo(lesson, part) {
       state.grammarPart = 0;
     }
     if (ui.view === "guide") ui.guide = { lesson: Math.min(lesson + 1, LESSONS.length - 1), part: 0 };
+    ui.section = null;
   } else {
     if (onBookmark) state.grammarPart = part;
     if (ui.view === "guide") ui.guide = { lesson, part };
@@ -323,7 +325,10 @@ function go(view) {
     if (step.id === "speak" && !ui.anki.words?.length) onStepEnter();
   }
   hideLookup();
-  if (view === "guide") ui.guide = { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+  if (view === "guide") {
+    ui.guide = { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+    ui.section = null;
+  }
   if (view === "words") loadDictionary().then(render, render);
   ui.view = view;
   render();
@@ -451,6 +456,10 @@ const actions = {
     if (!WIDE.matches) ui.lessonsOpen = false;
     showTop(".reader");
   },
+  "open-part": (el) => {
+    readTo(readingAt().lesson, Number(el.dataset.i));
+    showTop(".reader");
+  },
   "read-stop": () => {
     state.current.lesson = state.grammarIndex;
     finishStep("done");
@@ -493,7 +502,15 @@ document.addEventListener("click", (e) => {
 });
 
 // "toggle" doesn't bubble, so catch it on the way down.
-document.addEventListener("toggle", (e) => e.target.matches?.(".lessons") && (ui.lessonsOpen = e.target.open), true);
+document.addEventListener(
+  "toggle",
+  ({ target }) => {
+    if (target.matches?.(".lessons")) ui.lessonsOpen = target.open;
+    else if (target.dataset?.section && target.open) ui.section = target.dataset.section;
+    else if (target.dataset?.section === ui.section) ui.section = "";
+  },
+  true,
+);
 
 document.addEventListener("input", (e) => {
   if (e.target.id === "search") {
@@ -848,11 +865,19 @@ function reader() {
       <div class="row"><button class="btn ghost" data-action="read-retry">Try again</button></div></article>`;
   const now = data.parts[Math.min(part, data.parts.length - 1)];
   const last = part + 1 >= parts;
+  const rows = now.words.split("<li>").length - 1;
   return `
     <article class="reader">
-      ${head}
-      ${state.lookedUp ? "" : `<p class="tip">Click a Japanese word to see what it means. On a button, right-click it.</p>`}
-      ${now.title === title ? "" : `<h2>${esc(now.title)}</h2>`}
+      <div class="reader-head">
+        ${head}
+        ${state.lookedUp ? "" : `<p class="tip">Click a Japanese word to see what it means. On a button, right-click it.</p>`}
+        ${now.title === title ? "" : `<h2>${esc(now.title)}</h2>`}
+      </div>
+      <aside class="reader-side">
+        ${inSession ? "" : outline(data.parts, part)}
+        ${now.words ? `<section class="part-words" style="--rows:${rows}"><h3>Vocabulary</h3>${now.words}</section>` : ""}
+      </aside>
+      <div class="reader-text">
       <div class="guide">${now.html}</div>
       <div class="row">
         <button class="btn primary" data-action="read-next">${last ? "Finish lesson" : "Next part"}</button>
@@ -861,25 +886,44 @@ function reader() {
       </div>
       <p class="credit">From <a href="https://guidetojapanese.org/learn/grammar" target="_blank" rel="noopener">Tae Kim's Guide to Learning Japanese</a>,
         <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>. Reformatted into short parts.</p>
+      </div>
     </article>`;
 }
+
+/** The lesson's parts by name. Only shown where there's room beside the text. */
+const outline = (parts, at) => `
+  <nav class="outline" aria-label="Parts of this lesson">
+    <h3>In this lesson</h3>
+    <ol>${parts
+      .map((p, i) => `<li><button class="pick" ${i === at ? 'aria-current="true"' : ""} data-action="open-part" data-i="${i}">${esc(p.title)}</button></li>`)
+      .join("")}</ol>
+  </nav>`;
 
 const MARKS = { learned: ["済", "learned"], read: ["✓", "read"], new: ["", ""] };
 
 function lessonList() {
   const at = readingAt().lesson;
+  const open = ui.section ?? LESSONS[at].chapter;
   const sections = [...new Set(LESSONS.map((l) => l.chapter))];
   const item = (l, i) => {
     const status = statusOf(i);
     const [mark, name] = MARKS[status];
-    return `<li><button class="${status}" ${i === at ? 'aria-current="true"' : ""} data-action="open-lesson" data-i="${i}">
+    return `<li><button class="pick ${status}" ${i === at ? 'aria-current="true"' : ""} data-action="open-lesson" data-i="${i}">
       <span class="mark" ${name ? `title="${name}" role="img" aria-label="${name}"` : ""}>${mark}</span><span>${esc(l.title)}</span></button></li>`;
   };
   return `
     <details class="lessons" ${ui.lessonsOpen ? "open" : ""}>
       <summary>Lessons <span class="muted">${learned()} learned of ${LESSONS.length}</span></summary>
       <div>${sections
-        .map((name) => `<h3>${esc(name)}</h3><ul>${LESSONS.map((l, i) => (l.chapter === name ? item(l, i) : "")).join("")}</ul>`)
+        .map((name) => {
+          const own = LESSONS.flatMap((l, i) => (l.chapter === name ? [i] : []));
+          const done = own.filter((i) => statusOf(i) === "learned").length;
+          return `
+            <details name="section" data-section="${esc(name)}" ${name === open ? "open" : ""}>
+              <summary>${esc(name)} <span class="muted">${done}/${own.length}</span></summary>
+              <ul>${own.map((i) => item(LESSONS[i], i)).join("")}</ul>
+            </details>`;
+        })
         .join("")}</div>
     </details>`;
 }

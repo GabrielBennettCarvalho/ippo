@@ -163,15 +163,16 @@ def example_list(ul):
 
 
 def blocks(nodes):
+    """The vocabulary lists and the rest, apart, so the page can put the words beside the text."""
     nodes = [n for n in nodes if isinstance(n, Node) or n.strip()]
-    out = []
+    words, out = [], []
     i = 0
     while i < len(nodes):
         n = nodes[i]
         nxt = nodes[i + 1] if i + 1 < len(nodes) else None
         follows_list = isinstance(nxt, Node) and nxt.tag == "ul"
         if isinstance(n, Node) and n.tag == "p" and follows_list and plain(n).startswith("Vocabulary"):
-            out.append(f'<p class="label">{html.escape(plain(n))}</p>{vocab_list(nxt)}')
+            words.append(vocab_list(nxt))
             i += 2
             continue
         if isinstance(n, Node) and n.tag == "p" and follows_list and len(plain(n)) < 90 and plain(n)[-1:] not in ".:!?":
@@ -185,7 +186,7 @@ def blocks(nodes):
         else:
             out.append(render(n) if isinstance(n, Node) else f"<p>{render(n)}</p>" if n.strip() else "")
         i += 1
-    return "".join(out)
+    return {"words": "".join(words), "html": "".join(out)}
 
 
 PAIR = re.compile(r'<li class="ja">((?:(?!</?li).)*)</li><li class="en">((?:(?!</?li).)*)</li>')
@@ -260,12 +261,13 @@ def main(source):
         old.unlink()
     index = []
     for i, lesson in enumerate(lessons):
-        parts = [{"title": t or lesson["title"], "html": blocks(b)} for t, b in lesson["raw"]]
+        parts = [{"title": t or lesson["title"], **blocks(b)} for t, b in lesson["raw"]]
         intro = parts[0]
-        if len(parts) > 1 and "<table" not in intro["html"] and len(intro["html"]) < 900:
+        if len(parts) > 1 and "<table" not in intro["html"] and len(intro["words"] + intro["html"]) < 900:
             parts.pop(0)
-            parts[0]["html"] = intro["html"] + parts[0]["html"]
-        parts = [p for p in parts if p["html"]]
+            for key in ("words", "html"):
+                parts[0][key] = intro[key] + parts[0][key]
+        parts = [p for p in parts if p["words"] or p["html"]]
         examples = sentences(parts)
         data = {"chapter": lesson["chapter"], "title": lesson["title"], "parts": parts, "examples": examples}
         (OUT / f"{i:02}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

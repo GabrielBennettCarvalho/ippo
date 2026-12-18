@@ -67,8 +67,9 @@ strong { font-weight: 650; }
 .jp { font-family: var(--jp); }
 .muted { color: var(--ink-2); }
 
-#app { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 32px 80px; }
-.view-session, .view-done, .view-settings, .view-words, .view-roadmap { max-width: 700px; margin: 0 auto; }
+#app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
+.view:not(.view-guide) { max-width: 1120px; margin: 0 auto; }
+.view:is(.view-session, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; }
 
 /* ---------- header ---------- */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 22px 0 8px; }
@@ -359,17 +360,29 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 /* ---------- grammar reader ---------- */
 .step-grammar .step-body { padding: 2px 28px 24px; }
 .enjoy { font-size: 17px; }
-.guide-grid { display: grid; grid-template-columns: 290px minmax(0, 700px); justify-content: center; gap: 48px; align-items: start; padding-top: 30px; }
+/* Lessons sit at the window's edge and the text in the middle of what's left. */
+.guide-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 30px; }
+.reader-head, .reader-text { width: 100%; max-width: 740px; margin: 0 auto; }
+.pick { width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; line-height: 1.4; color: var(--ink-2); cursor: pointer; }
+.pick:hover { background: var(--paper-2); }
+.pick[aria-current] { background: var(--paper-2); color: var(--ink); font-weight: 650; }
 .lessons { position: sticky; top: 24px; }
-.lessons summary { cursor: pointer; font: 600 20px/1.4 var(--serif); }
-.lessons summary .muted { font: 400 13px var(--sans); margin-left: 6px; }
-.lessons > div { max-height: calc(100vh - 90px); overflow-y: auto; margin-top: 8px; padding-right: 8px; }
-.lessons h3 { margin: 16px 0 4px; font: 600 13px var(--sans); color: var(--ink-2); }
-.lessons ul { list-style: none; margin: 0; padding: 0; }
-.lessons button { display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; line-height: 1.4; cursor: pointer; }
-.lessons button:hover { background: var(--paper-2); }
-.lessons button[aria-current] { background: var(--paper-2); font-weight: 650; }
-.lessons .new { color: var(--ink-2); }
+.lessons > summary { cursor: pointer; font: 600 20px/1.4 var(--serif); }
+.lessons > summary .muted { font: 400 13px var(--sans); margin-left: 6px; }
+/* One section is open at a time, so this only scrolls in a short window. Its scrollbar waits for the mouse. */
+.lessons > div { max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: transparent transparent; margin-top: 10px; }
+.lessons > div:is(:hover, :focus-within) { scrollbar-color: var(--line) transparent; }
+.lessons details summary { display: flex; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 650; cursor: pointer; list-style: none; }
+.lessons details summary::-webkit-details-marker { display: none; }
+.lessons details summary:hover { background: var(--paper-2); }
+.lessons details summary .muted { font-weight: 400; font-variant-numeric: tabular-nums; }
+.lessons ul { list-style: none; margin: 0; padding: 0 0 10px; }
+.lessons .pick { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding-block: 4px; }
+.lessons .read, .lessons .learned { color: var(--ink); }
+.outline { display: none; }
+.reader-side h3 { margin: 0 0 8px; font: 650 14px var(--sans); }
+.reader-side ol { list-style: none; margin: 0 -10px 28px; padding: 0; }
+.part-words { max-width: 740px; margin: 18px auto 24px; }
 .lessons .mark { font: 600 14px/1.4 var(--serif); color: var(--ok); }
 .lessons .learned .mark { color: var(--shu); }
 
@@ -394,13 +407,13 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .guide li.ja + li.en { color: var(--ink-2); font-size: 15px; margin-bottom: 12px; }
 .guide mark { background: none; color: var(--shu); font-weight: 650; }
 .guide s { opacity: .55; }
-.guide .vocab { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 18px; border-top: 1px solid var(--line); }
-.guide .vocab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.guide .vocab b { font: 600 18px/1.4 var(--jp); }
-.guide .vocab i { font: 400 14px var(--jp); color: var(--ink-2); }
-.guide .vocab span { font-size: 15px; line-height: 1.45; }
-.guide .vocab li > span:only-child { grid-column: 1 / -1; }
-.guide .vocab small { color: var(--ink-3); }
+.vocab { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 18px; border-top: 1px solid var(--line); }
+.vocab li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.vocab b { font: 600 18px/1.4 var(--jp); }
+.vocab i { font: 400 14px var(--jp); color: var(--ink-2); }
+.vocab span { font-size: 15px; line-height: 1.45; }
+.vocab li > span:only-child { grid-column: 1 / -1; }
+.vocab small { color: var(--ink-3); }
 .guide .scroll { overflow-x: auto; margin: 0 0 18px; }
 .guide table { border-collapse: collapse; font-size: 15px; }
 .guide caption { text-align: left; padding-bottom: 8px; font-weight: 650; }
@@ -446,6 +459,25 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .field.small { margin-top: 6px; width: 110px; }
 .check { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-size: 15px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--shu); }
+
+/* ---------- wide screens ---------- */
+@media (min-width: 1280px) {
+  .view-guide .reader { display: grid; grid-template: "head side" auto "text side" 1fr / minmax(0, 1fr) clamp(290px, 21vw, 340px); column-gap: 40px; }
+  .view-guide .reader-head { grid-area: head; }
+  .view-guide .reader-text { grid-area: text; }
+  .view-guide .reader-side { grid-area: side; }
+  .view-guide .pips { display: none; }
+  .view-guide .reader-head h2 { margin-top: 18px; }
+  .view-guide .guide { font-size: 17px; }
+  .outline { display: block; }
+  .view-guide .part-words { margin-top: 0; }
+  /* Stays beside the text. A list taller than the window scrolls to its end first. */
+  .view-guide .part-words { position: sticky; top: min(24px, calc(100vh - 80px - var(--rows) * 40px)); }
+  .view-guide .vocab { column-gap: 12px; }
+  .view-guide .vocab b { font-size: 16px; }
+  .view-guide .vocab i { font-size: 13px; }
+  .view-guide .vocab span { font-size: 14px; }
+}
 
 /* ---------- smaller screens ---------- */
 @media (max-width: 980px) {
