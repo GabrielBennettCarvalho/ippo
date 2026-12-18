@@ -1,7 +1,7 @@
 import { RECIPES, STEPS } from "./content.js";
 import { LESSONS } from "../data/guide/index.js";
 import { CHAPTERS, QUESTIONS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "./core/progress.js";
-import { loadDictionary, search } from "./dict.js";
+import { search } from "./core/japanese/dictionary.js";
 import { hideLookup, installLookup } from "./lookup.js";
 import { dateParts } from "./core/japanese/dates.js";
 import { romaji } from "./core/japanese/romaji.js";
@@ -9,6 +9,7 @@ import { shuffle } from "./core/random.js";
 import { clock, esc, num } from "./ui/html.js";
 import { gloss } from "./ui/gloss.js";
 import { button, chapterName, datePart, episodeTag, goalRows, outsideLink, progressBar } from "./ui/components.js";
+import * as data from "./io/data.js";
 import * as anki from "./io/anki.js";
 
 /* ---------- state ---------- */
@@ -82,6 +83,8 @@ addEventListener("storage", (e) => {
   render();
 });
 
+let dictionary = null; // once loaded
+
 const WIDE = matchMedia("(min-width: 981px)"); // room for a side column
 
 const ui = {
@@ -153,12 +156,9 @@ const chapterNow = () => Math.min(cleared(), CHAPTERS.length - 1);
 const lessons = new Map(); // lesson number → its JSON, or "failed"
 const loads = new Map(); // lesson number → promise that settles once it's in lessons
 
-const fetchLesson = (i) =>
-  fetch(`/data/guide/${String(i).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no lesson"))));
-
 function loadLesson(i) {
   if (!loads.has(i)) {
-    const load = fetchLesson(i).catch(() => "failed");
+    const load = data.loadLesson(i).catch(() => "failed");
     loads.set(i, load.then((data) => lessons.set(i, data)));
   }
   return loads.get(i);
@@ -207,7 +207,7 @@ async function nextCheck() {
     return render();
   }
   try {
-    const { examples } = await fetchLesson(lesson);
+    const { examples } = await data.loadLesson(lesson);
     if (state.current !== s) return; // the session ended meanwhile
     const questions = shuffle(examples).slice(0, QUESTIONS);
     s.check = { lesson, questions, at: 0, shown: false, missed: 0 };
@@ -325,7 +325,7 @@ function go(view) {
     ui.guide = { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
     ui.section = null;
   }
-  if (view === "words") loadDictionary().then(render, render);
+  if (view === "words") data.loadDictionary().then((loaded) => (dictionary = loaded)).then(render, render);
   ui.view = view;
   render();
   window.scrollTo({ top: 0 });
@@ -921,7 +921,7 @@ function wordRow(w, button) {
 }
 
 function resultsList() {
-  ui.results = search(ui.query);
+  ui.results = dictionary ? search(dictionary, ui.query) : [];
   if (!ui.query.trim()) return "";
   if (!ui.results.length) return `<p class="muted">Nothing found for “${esc(ui.query)}”.</p>`;
   return `<ul class="word-list">${ui.results

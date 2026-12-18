@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { loadDictionary, lookup, search } from "../../../public/js/dict.js";
+import { buildDictionary, lookup as lookupIn, search as searchIn } from "../../../public/js/core/japanese/dictionary.js";
 
-await loadDictionary(async (path) => JSON.parse(await readFile(new URL(`../../../public${path}`, import.meta.url), "utf8")));
-
+const read = async (path) => JSON.parse(await readFile(new URL(`../../../public/data/${path}`, import.meta.url), "utf8"));
+const dictionary = buildDictionary(await read("dict/words.json"), await read("guide/vocab.json"));
+const lookup = (text, offset) => lookupIn(dictionary, text, offset);
+const search = (query) => searchIn(dictionary, query);
 const word = (text, offset = 0) => lookup(text, offset)?.entry.word;
 
 test("finds plain words and their reading", () => {

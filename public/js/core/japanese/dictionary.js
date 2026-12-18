@@ -1,0 +1,184 @@
+// Word lookup: finds the Japanese word at a position in a piece of text, undoing
+// conjugations (食べなかった → 食べる) the way Yomitan-style dictionaries do.
+import { isKind, originals } from "./conjugation.js";
+import { isJapanese } from "./text.js";
+
+/**
+ * words: entries as tools/build_dict.py writes them.
+ * vocab: Tae Kim's vocabulary lists, word → [reading, meaning], in the order he teaches them.
+ */
+export function buildDictionary(words, vocab) {
+  const index = new Map(); // written form → entry numbers
+  words.forEach(([kanji, kana], i) => {
+    for (const form of new Set([...kanji, ...kana])) {
+      if (index.has(form)) index.get(form).push(i);
+      else index.set(form, [i]);
+    }
+  });
+  const taught = new Map(Object.entries(vocab).map(([w, [reading, meaning]], order) => [w, { reading, meaning, order }]));
+  return { entries: words, index, taught };
+}
+
+/* ---------- small words, explained for a beginner ---------- */
+
+const SMALL = {
+  は: ["particle, said わ", "marks the topic: “as for …”"],
+  が: ["particle", "marks who or what does it; between sentences: “but”"],
+  を: ["particle, said お", "marks what the action is done to"],
+  に: ["particle", "to, at, in, on (a target, place or time)"],
+  へ: ["particle, said え", "toward"],
+  で: ["particle", "at, by, with (where or how it's done)"],
+  と: ["particle", "and, with; also marks a quote"],
+  も: ["particle", "also, too; even"],
+  の: ["particle", "’s, of (links nouns); turns a verb into a noun"],
+  か: ["particle", "makes a question; or"],
+  ね: ["sentence ending", "…right? isn't it?"],
+  よ: ["sentence ending", "you know (telling someone something new)"],
+  や: ["particle", "and (among other things)"],
+  から: ["particle", "from; because"],
+  まで: ["particle", "until, as far as"],
+  だ: ["copula, casual", "is, am, are"],
+  です: ["copula, polite", "is, am, are"],
+  だった: ["copula, casual past", "was, were"],
+  でした: ["copula, polite past", "was, were"],
+  じゃない: ["copula, casual negative", "is not"],
+  じゃなかった: ["copula, casual negative past", "was not"],
+};
+
+/* ---------- presenting an entry ---------- */
+
+const POS = [
+  [/\bv1/, "る-verb"], [/\bv5/, "う-verb"], [/\bn\b.*\bvs\b/, "noun, する-verb"], [/\bvs/, "する-verb"], [/\badj-i/, "い-adjective"],
+  [/\badj-na/, "な-adjective"], [/\bprt/, "particle"], [/\bpn/, "pronoun"], [/\badv/, "adverb"], [/\bctr/, "counter"],
+  [/\bexp/, "expression"], [/\bint/, "interjection"], [/\bconj/, "conjunction"], [/\bn\b/, "noun"],
+];
+const posName = (pos) => (/\bvk/.test(pos) ? "irregular verb" : (POS.find(([re]) => re.test(pos)) || [, ""])[1]);
+
+function present([kanji, kana, senses, usuallyKana], matched, how = []) {
+  const word = kanji.includes(matched) ? matched : kanji.length && !usuallyKana ? kanji[0] : kana.includes(matched) ? matched : kana[0];
+  return {
+    word,
+    reading: word === kana[0] ? "" : kana.includes(matched) ? matched : kana[0],
+    kind: posName(senses[0][0]),
+    meanings: senses.slice(0, 3).map((s) => s[1]),
+    how,
+  };
+}
+
+/** Where the guide teaches this entry, or Infinity. */
+function taughtAt({ entries, taught }, i) {
+  const [kanji, kana] = entries[i];
+  const orders = [...kanji, ...kana].map((form) => {
+    const t = taught.get(form);
+    return t && (kanji.includes(form) ? !t.reading || kana.includes(t.reading) : !t.reading) ? t.order : Infinity;
+  });
+  return Math.min(...orders);
+}
+
+/** Best entry first: a kana word should not turn up as a rare kanji word's reading. */
+function rank(dictionary, ids, text) {
+  const { entries, taught } = dictionary;
+  const score = (i) => {
+    const [kanji, kana, senses, usuallyKana] = entries[i];
+    const t = taught.get(text);
+    if (kanji.includes(text)) {
+      return (kanji[0] === text ? 0 : 1) + (usuallyKana ? 2 : 0) - (t && kana.includes(t.reading) ? 4 : 0);
+    }
+    const bonus = taughtAt(dictionary, i) < Infinity ? -1.5 : 0;
+    if (!kanji.length || usuallyKana) return bonus + (kana[0] === text ? 0 : 1);
+    return bonus + (/\bn\b/.test(senses[0][0]) ? 3 : 2);
+  };
+  return [...ids].sort((a, b) => score(a) - score(b));
+}
+
+// Old kanji spellings that look like ordinary words: 今日 + は, or 行く conjugated.
+const NOT_WORDS = new Set(["今日は", "今晩は", "行けない"]);
+
+/** The word written exactly as `text`, or null. */
+function match(dictionary, text) {
+  const { entries, index, taught } = dictionary;
+  if (SMALL[text]) return { word: text, reading: "", kind: SMALL[text][0], meanings: [SMALL[text][1]], how: [] };
+  let best = null;
+  for (const form of originals(text)) {
+    if (NOT_WORDS.has(form.text)) continue;
+    const ids = (index.get(form.text) || []).filter((i) => !form.kind || entries[i][2].some((s) => isKind(s[0], form.kind)));
+    if (!ids.length) continue;
+    const i = rank(dictionary, ids, form.text)[0];
+    // Kanji spellings of words normally written in kana are usually something else conjugated.
+    const unlikely = entries[i][3] && entries[i][0].includes(form.text) && !taught.has(form.text);
+    const cost = form.how.length + (unlikely ? 3 : 0);
+    if (!best || cost < best.cost) best = { cost, i, form };
+  }
+  const t = taught.get(text);
+  if (t && (!best || (best.form.how.length > 0 && t.reading !== ""))) {
+    return { word: text, reading: t.reading, kind: "", meanings: [t.meaning], how: [] };
+  }
+  if (!best) return null;
+  const entry = present(entries[best.i], best.form.text, best.form.how);
+  const hint = taught.get(entry.word)?.reading;
+  if (hint && entry.reading && entries[best.i][1].includes(hint)) entry.reading = hint;
+  return entry;
+}
+
+const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+
+/**
+ * The word covering `offset` in `text`: { start, end, entry } or null.
+ * Tries every word boundary shortly before the position and keeps the longest match,
+ * so clicking anywhere inside 食べなかった finds 食べる.
+ */
+export function lookup(dictionary, text, offset) {
+  if (!isJapanese(text[offset])) return null;
+  let from = offset;
+  while (from > 0 && isJapanese(text[from - 1])) from--;
+  let to = offset + 1;
+  while (to < text.length && isJapanese(text[to])) to++;
+  const run = text.slice(from, to);
+  const at = offset - from;
+
+  const starts = segmenter ? [...segmenter.segment(run)].map((s) => s.index).filter((i) => i <= at && i > at - 12) : [];
+  if (!starts.includes(at)) starts.push(at);
+
+  let best = null;
+  for (const start of starts) {
+    for (let end = Math.min(run.length, start + 14); end > at; end--) {
+      if (best && end - start <= best.end - best.start) break;
+      const entry = match(dictionary, run.slice(start, end));
+      if (entry) best = { start, end, entry };
+    }
+  }
+  return best && { start: best.start + from, end: best.end + from, entry: best.entry };
+}
+
+/** Dictionary search box: Japanese (from the start of the word) or English. */
+export function search(dictionary, query, limit = 30) {
+  const { entries, index } = dictionary;
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  if (isJapanese(q[0])) {
+    const exact = match(dictionary, q);
+    const ids = new Set();
+    for (const [form, list] of index) if (form.startsWith(q)) list.forEach((i) => ids.add(i));
+    const rest = [...ids]
+      .map((i) => ({ i, size: Math.min(...[...entries[i][0], ...entries[i][1]].filter((f) => f.startsWith(q)).map((f) => f.length)) }))
+      .sort((a, b) => a.size - b.size)
+      .map(({ i }) => present(entries[i], q))
+      .filter((e) => !exact || e.word !== exact.word || e.reading !== exact.reading);
+    return [...(exact ? [exact] : []), ...rest].slice(0, limit);
+  }
+  const hits = [];
+  entries.forEach(([, , senses], i) => {
+    let best = Infinity;
+    senses.forEach(([, gloss], s) =>
+      gloss.toLowerCase().split("; ").forEach((g, n) => {
+        const bare = g.replace(/^to /, "").replace(/ \(.*$/, "");
+        if (bare === q) best = Math.min(best, s * 4 + n);
+        else if (bare.split(/\W+/).includes(q)) best = Math.min(best, 40 + s * 4 + n + bare.length / 100);
+      }),
+    );
+    if (best === Infinity) return;
+    const order = taughtAt(dictionary, i);
+    hits.push([order < Infinity ? best - 8 + order / 1000 : best, i]);
+  });
+  return hits.sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, i]) => present(entries[i], ""));
+}

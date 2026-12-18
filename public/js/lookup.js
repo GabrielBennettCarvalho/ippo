@@ -1,6 +1,7 @@
 // The word popup: click a Japanese word, or right-click it anywhere (buttons included).
 import { isJapanese } from "./core/japanese/text.js";
-import { loadDictionary, lookup } from "./dict.js";
+import { lookup } from "./core/japanese/dictionary.js";
+import { loadDictionary } from "./io/data.js";
 import { esc } from "./ui/html.js";
 import { readGloss } from "./ui/gloss.js";
 
@@ -103,15 +104,16 @@ export function installLookup(words) {
       range.selectNodeContents(named);
       return show(readGloss(named), range, words);
     }
+    let dictionary;
     try {
-      await loadDictionary();
+      dictionary = await loadDictionary();
     } catch {
       return hideLookup();
     }
     if (!spot.node.isConnected) return;
     const { text, parts } = lineAround(spot.node);
     const start = parts.find((p) => p.node === spot.node).start;
-    const found = lookup(text, start + spot.offset);
+    const found = lookup(dictionary, text, start + spot.offset);
     if (!found) return hideLookup();
     show(found.entry, rangeFor(parts, found.start, found.end), words);
     words.used();

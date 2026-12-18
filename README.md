@@ -38,7 +38,7 @@ No framework, no build step, no dependencies.
 |---|---|
 | `public/js/app.js` | Screens, sessions and saved state (in the browser's localStorage) |
 | `public/js/io/anki.js` | Talks to Anki through AnkiConnect |
-| `public/js/dict.js` | Finds the word at a position and undoes conjugations |
+| `public/js/core/japanese/dictionary.js` | Finds the word at a position and undoes conjugations |
 | `public/js/lookup.js` | The word popup |
 | `public/js/core/progress.js` | Levels, EXP and roadmap chapters |
 | `public/js/content.js` | What each session is made of |
