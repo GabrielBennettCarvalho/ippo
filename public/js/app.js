@@ -1,11 +1,12 @@
-import { RECIPES, STEPS } from "./content.js";
+import { LENGTHS, RECIPES, STEPS, activeStep as stepOf, dateKey, deservesStamp, elapsed, isOver, newSession, restoreSession, stampSession, startClock, stepsOf, stopClock } from "./core/session.js";
+import { bookmark, lessonToUse, moveBookmark, opening, settle } from "./core/reading.js";
+import { answerCheck, newCheck, recordCheck } from "./core/check.js";
+import { isSaved, romajiOf, toggleSaved } from "./core/words.js";
 import { LESSONS } from "../data/guide/index.js";
-import { CHAPTERS, QUESTIONS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, totalExp } from "./core/progress.js";
+import { CHAPTERS, chapterNow, cleared, episodes, learnedCount, lessonsToCheck, levelFor, standing, statusOf, totalExp } from "./core/progress.js";
 import { search } from "./core/japanese/dictionary.js";
 import { hideLookup, installLookup } from "./lookup.js";
 import { dateParts } from "./core/japanese/dates.js";
-import { romaji } from "./core/japanese/romaji.js";
-import { shuffle } from "./core/random.js";
 import { clock, esc, num } from "./ui/html.js";
 import { gloss } from "./ui/gloss.js";
 import { button, chapterName, datePart, episodeTag, goalRows, outsideLink, progressBar } from "./ui/components.js";
@@ -36,11 +37,6 @@ const DEFAULTS = {
   current: null, // the session in progress
 };
 
-function dateKey(d = new Date()) {
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 function load() {
   let saved = {};
   try {
@@ -56,21 +52,7 @@ function load() {
       targets: { ...DEFAULTS.settings.targets, ...saved.settings?.targets },
     },
   };
-  // A session left open on an earlier day is dropped, not held against you.
-  if (s.current && s.current.date !== dateKey()) s.current = null;
-  // Follow the current recipe if its timings changed since the session began.
-  for (const step of s.current?.steps ?? []) {
-    const planned = RECIPES[s.current.length].steps.find(([id]) => id === step.id);
-    if (planned) step.minutes = planned[1];
-  }
-  // A clock left running when the tab closed only counts up to the last time it ticked.
-  for (const step of s.current?.steps ?? []) {
-    if (step.runningSince) {
-      const until = Math.max(step.runningSince, s.current.lastTick ?? step.runningSince);
-      step.elapsed += (until - step.runningSince) / 1000;
-      step.runningSince = null;
-    }
-  }
+  s.current = restoreSession(s.current, dateKey(new Date()));
   return s;
 }
 
@@ -116,40 +98,15 @@ function todayJp() {
   const { month, day, weekday } = dateParts(new Date());
   return `${datePart(month)}${datePart(day)}（${datePart(weekday)}）`;
 }
-/** Romaji for a word that has a reading, or is kana already; "" when switched off. */
-const romajiOf = (w) => (state.settings.romaji ? romaji(w.reading || w.word) : "");
-
-/** Every day you studied is an episode. */
-const episodes = () => Object.values(state.days).filter((d) => d.sessions?.length).length;
-const stampedToday = () => Boolean(state.days[dateKey()]?.sessions.length);
-const episodeNow = () => (stampedToday() ? episodes() : episodes() + 1);
-
-const activeStep = () => state.current?.steps.find((s) => s.status === "todo");
-const elapsed = (step) => step.elapsed + (step.runningSince ? (Date.now() - step.runningSince) / 1000 : 0);
+const stampedToday = () => Boolean(state.days[dateKey(new Date())]?.sessions.length);
+const episodeNow = () => episodes(state.days) + (stampedToday() ? 0 : 1);
+const activeStep = () => stepOf(state.current);
 const target = () => state.settings.targets[state.current?.length ?? 30];
-
-function startClock(step) {
-  if (step && !STEPS[step.id].untimed && !step.runningSince) step.runningSince = Date.now();
-}
-function stopClock(step) {
-  if (step?.runningSince) {
-    step.elapsed = elapsed(step);
-    step.runningSince = null;
-  }
-}
 
 const ICONS = {
   sun: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
   moon: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
 };
-
-/* ---------- progress ---------- */
-
-const statusOf = (i) => lessonStatus(LESSONS[i], i < state.grammarIndex, state.checks[i]);
-const learned = () => LESSONS.filter((_, i) => statusOf(i) === "learned").length;
-const have = () => ({ words: state.known, lessons: learned(), days: episodes() });
-const cleared = () => Math.max(state.chapter, chaptersCleared(have()));
-const chapterNow = () => Math.min(cleared(), CHAPTERS.length - 1);
 
 /* ---------- the grammar guide ---------- */
 
@@ -173,22 +130,13 @@ function lessonText(i) {
 }
 
 /** Where you're reading: the session and the bookmark share a place, browsing has its own. */
-const readingAt = () =>
-  ui.view === "guide" && ui.guide ? ui.guide : { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+const readingAt = () => (ui.view === "guide" && ui.guide ? ui.guide : bookmark(state, LESSONS));
 
-function readTo(lesson, part) {
-  const onBookmark = lesson === state.grammarIndex;
-  if (part >= LESSONS[lesson].parts) {
-    if (onBookmark) {
-      state.grammarIndex++;
-      state.grammarPart = 0;
-    }
-    if (ui.view === "guide") ui.guide = { lesson: Math.min(lesson + 1, LESSONS.length - 1), part: 0 };
-    ui.section = null;
-  } else {
-    if (onBookmark) state.grammarPart = part;
-    if (ui.view === "guide") ui.guide = { lesson, part };
-  }
+function readTo(place) {
+  moveBookmark(state, place, LESSONS);
+  const next = settle(place, LESSONS);
+  if (next.lesson !== place.lesson) ui.section = null;
+  if (ui.view === "guide") ui.guide = next;
   save();
 }
 
@@ -209,8 +157,7 @@ async function nextCheck() {
   try {
     const { examples } = await data.loadLesson(lesson);
     if (state.current !== s) return; // the session ended meanwhile
-    const questions = shuffle(examples).slice(0, QUESTIONS);
-    s.check = { lesson, questions, at: 0, shown: false, missed: 0 };
+    s.check = newCheck(lesson, examples);
   } catch {
     return nextCheck(); // it stays due, so it comes back another day
   }
@@ -227,19 +174,11 @@ function startGrammar() {
 
 function answer(gotIt) {
   const s = state.current;
-  const c = s.check;
-  if (!gotIt) c.missed++;
-  c.at++;
-  c.shown = false;
-  if (c.at < c.questions.length) {
+  if (answerCheck(s.check, gotIt)) {
     save();
     return render();
   }
-  if (!c.missed) {
-    const days = (state.checks[c.lesson] ||= []);
-    if (!days.includes(s.date)) days.push(s.date);
-    if (statusOf(c.lesson) === "learned") (s.learned ||= []).push(c.lesson);
-  }
+  if (recordCheck(state, s.check, s.date, LESSONS)) (s.learned ||= []).push(s.check.lesson);
   nextCheck();
 }
 
@@ -301,28 +240,21 @@ async function loadWords() {
   render();
 }
 
-/** The grammar lesson to practice: the one from this session, else the last one finished. */
-function lessonToUse() {
-  if (state.settings.kanaMode) return null;
-  const lesson = LESSONS[state.current?.lesson ?? state.grammarIndex - 1];
-  return lesson && lesson.chapter !== "Writing system" ? lesson : null;
-}
-
 /* ---------- actions ---------- */
 
 function go(view) {
   const step = activeStep();
   if (ui.view === "session" && view !== "session") {
-    stopClock(step); // paused while you're away from the session
+    stopClock(step, Date.now()); // paused while you're away from the session
     save();
   } else if (view === "session" && ui.view !== "session" && step) {
-    startClock(step);
+    startClock(step, Date.now());
     save();
     if (step.id === "speak" && !ui.anki.words?.length) onStepEnter();
   }
   hideLookup();
   if (view === "guide") {
-    ui.guide = { lesson: Math.min(state.grammarIndex, LESSONS.length - 1), part: state.grammarPart };
+    ui.guide = bookmark(state, LESSONS);
     ui.section = null;
   }
   if (view === "words") data.loadDictionary().then((loaded) => (dictionary = loaded)).then(render, render);
@@ -332,18 +264,8 @@ function go(view) {
 }
 
 function startSession(length) {
-  state.current = {
-    date: dateKey(),
-    length,
-    steps: RECIPES[length].steps.map(([id, minutes]) => ({
-      id: id === "grammar" && state.settings.kanaMode ? "kana" : id,
-      minutes,
-      status: "todo",
-      elapsed: 0,
-      runningSince: null,
-    })),
-  };
-  startClock(activeStep());
+  state.current = newSession(length, dateKey(new Date()), state.settings.kanaMode);
+  startClock(activeStep(), Date.now());
   save();
   onStepEnter();
   go("session");
@@ -352,12 +274,12 @@ function startSession(length) {
 function finishStep(status) {
   const step = activeStep();
   if (!step) return;
-  stopClock(step);
+  stopClock(step, Date.now());
   step.status = status;
   if (step.id === "anki") countKnown();
   const next = activeStep();
   if (next) {
-    startClock(next);
+    startClock(next, Date.now());
     save();
     onStepEnter();
     render();
@@ -374,30 +296,12 @@ function onStepEnter() {
 }
 
 function finishSession() {
-  const s = state.current;
-  if (!s.steps.some((st) => st.status === "done")) {
-    state.current = null; // everything was skipped, so there's nothing to stamp
+  if (!deservesStamp(state.current)) {
+    state.current = null;
     save();
     return go("home");
   }
-  const before = { exp: totalExp(state.days), chapter: state.chapter };
-  const day = (state.days[s.date] ||= { sessions: [], notes: [] });
-  const timed = Math.round(s.steps.reduce((sum, st) => sum + st.elapsed, 0) / 60);
-  const exp = s.steps.reduce((sum, st) => sum + (st.status === "done" ? st.minutes : 0), 0);
-  day.sessions.push({ length: s.length, timed, exp });
-  state.current = null;
-  const chapter = cleared();
-  ui.last = {
-    length: s.length,
-    exp,
-    from: levelFor(before.exp),
-    to: levelFor(before.exp + exp),
-    clearedChapter: chapter > before.chapter ? chapter - 1 : null,
-    firstToday: day.sessions.length === 1,
-    episode: episodes(),
-    learned: s.learned ?? [],
-  };
-  state.chapter = chapter;
+  ui.last = stampSession(state, LESSONS);
   save();
   go("done");
 }
@@ -418,25 +322,25 @@ const actions = {
   skip: () => finishStep("skipped"),
   pause: () => {
     const step = activeStep();
-    step.runningSince ? stopClock(step) : startClock(step);
+    step.runningSince ? stopClock(step, Date.now()) : startClock(step, Date.now());
     save();
     render();
   },
   "read-next": () => {
     const { lesson, part } = readingAt();
     const last = part + 1 >= LESSONS[lesson].parts;
-    readTo(lesson, part + 1);
+    readTo({ lesson, part: part + 1 });
     if (last && ui.view === "session") {
       const s = state.current;
       s.lesson = lesson;
       s.readingDone = true;
-      s.toCheck = statusOf(lesson) === "read" ? [lesson] : [];
+      s.toCheck = statusOf(state, LESSONS, lesson) === "read" ? [lesson] : [];
       nextCheck();
     } else showReader();
   },
   "read-back": () => {
     const { lesson, part } = readingAt();
-    readTo(lesson, part - 1);
+    readTo({ lesson, part: part - 1 });
     showReader();
   },
   reveal: () => {
@@ -447,13 +351,12 @@ const actions = {
   "got-it": () => answer(true),
   "not-yet": () => answer(false),
   "open-lesson": (el) => {
-    const lesson = Number(el.dataset.i);
-    ui.guide = { lesson, part: lesson === state.grammarIndex ? state.grammarPart : 0 };
+    ui.guide = opening(state, Number(el.dataset.i));
     if (!WIDE.matches) ui.lessonsOpen = false;
     showReader();
   },
   "open-part": (el) => {
-    readTo(readingAt().lesson, Number(el.dataset.i));
+    readTo({ lesson: readingAt().lesson, part: Number(el.dataset.i) });
     showReader();
   },
   "read-stop": () => {
@@ -467,9 +370,7 @@ const actions = {
     render();
   },
   forget: (el) => {
-    state.saved = state.saved.filter((w) => w.word !== el.dataset.word || w.reading !== el.dataset.reading);
-    save();
-    render();
+    savedWords.toggle({ word: el.dataset.word, reading: el.dataset.reading });
   },
   keep: (el) => {
     savedWords.toggle(ui.results[Number(el.dataset.i)]);
@@ -517,13 +418,11 @@ document.addEventListener("input", (e) => {
   }
 });
 
-const sameWord = (a) => (b) => a.word === b.word && a.reading === b.reading;
 const savedWords = {
-  romaji: romajiOf,
-  has: (entry) => state.saved.some(sameWord(entry)),
+  romaji: (entry) => romajiOf(entry, state.settings),
+  has: (entry) => isSaved(state.saved, entry),
   toggle(entry) {
-    if (this.has(entry)) state.saved = state.saved.filter((w) => !sameWord(entry)(w));
-    else state.saved.unshift({ word: entry.word, reading: entry.reading, meanings: entry.meanings });
+    state.saved = toggleSaved(state.saved, entry);
     save();
     if (ui.view === "words") render();
   },
@@ -612,7 +511,7 @@ function ankiStrip() {
 /** Level and current chapter, like a status window in an RPG. */
 function statusCard() {
   const lv = levelFor(totalExp(state.days));
-  const c = CHAPTERS[chapterNow()];
+  const c = CHAPTERS[chapterNow(state, LESSONS)];
   return `
     <section class="status">
       <div class="lv">
@@ -621,13 +520,13 @@ function statusCard() {
         <span class="cap">${lv.into} / ${lv.need} EXP</span>
       </div>
       <p class="chapter-name"><span class="no">${c.no}</span> ${chapterName(c)} <span class="muted">${c.name}</span></p>
-      ${goalRows(chapterNow(), have())}
+      ${goalRows(chapterNow(state, LESSONS), standing(state, LESSONS))}
       <button class="link" data-action="nav" data-to="roadmap">See the whole road</button>
     </section>`;
 }
 
 function roadmapView() {
-  const done = cleared();
+  const done = cleared(state, LESSONS);
   return `
     <section class="hello"><h1>Roadmap <span class="jp h1-jp" ${gloss("みちのり", "the road, the journey")}>道のり</span></h1></section>
     <ol class="road">
@@ -638,7 +537,7 @@ function roadmapView() {
           <span class="stone">${where === "past" ? "済" : "一二三四五"[i]}</span>
           <div>
             <h2>${chapterName(c)} <small>${c.name}</small></h2>
-            ${where === "past" ? "" : goalRows(i, have())}
+            ${where === "past" ? "" : goalRows(i, standing(state, LESSONS))}
           </div>
         </li>`;
       }).join("")}
@@ -696,7 +595,7 @@ function resumeCard() {
 }
 
 function homeView() {
-  const at = Math.min(state.grammarIndex, LESSONS.length - 1);
+  const at = bookmark(state, LESSONS).lesson;
   const done = stampedToday();
   return `
     <section class="hello">
@@ -710,15 +609,15 @@ function homeView() {
     <div class="col-main">
     ${resumeCard()}
     <section class="choices ${done ? "after" : ""}">
-      ${[10, 30, 60]
+      ${LENGTHS
         .map((len) => {
           const r = RECIPES[len];
           return `
           <button class="choice" data-action="start" data-length="${len}">
             <span class="mins">${len}<small>min</small></span>
             <span class="name">${r.name} <span class="jp">${r.jp}</span></span>
-            <span class="steps">${r.steps
-              .map(([id]) => `<i>${esc((id === "grammar" && state.settings.kanaMode ? STEPS.kana : STEPS[id]).title)}</i>`)
+            <span class="steps">${stepsOf(len, state.settings.kanaMode)
+              .map(([id]) => `<i>${esc(STEPS[id].title)}</i>`)
               .join("")}</span>
           </button>`;
         })
@@ -741,10 +640,10 @@ function homeView() {
 
 function timerRow(step) {
   if (STEPS[step.id].untimed) return "";
-  const over = elapsed(step) >= step.minutes * 60;
+  const over = isOver(step, Date.now());
   return `
     <div class="timer ${over ? "over" : ""}">
-      <span data-timer>${clock(elapsed(step))}</span><span class="of">/ ${step.minutes}:00</span>
+      <span data-timer>${clock(elapsed(step, Date.now()))}</span><span class="of">/ ${step.minutes}:00</span>
       ${over ? `<span class="tag">時間</span>` : ""}
       <button class="link" data-action="pause">${step.runningSince ? "Pause" : "Resume"}</button>
     </div>`;
@@ -789,14 +688,14 @@ function stepBody(step) {
         </div>`;
     case "speak": {
       const list = a.words;
-      const lesson = lessonToUse();
+      const lesson = lessonToUse(state, LESSONS);
       const ready = Array.isArray(list) && list.length > 0;
       let words = "";
       if (list === "loading") words = `<p class="muted">…</p>`;
       else if (ready)
         words = `<ul class="words">${list
           .map(
-            (w) => `<li><span class="jp">${esc(w.word)}</span>${w.reading ? `<small class="jp">${esc(w.reading)}</small>` : ""}${romajiOf(w) ? `<small class="romaji">${esc(romajiOf(w))}</small>` : ""}<small>${esc(w.meaning)}</small></li>`,
+            (w) => `<li><span class="jp">${esc(w.word)}</span>${w.reading ? `<small class="jp">${esc(w.reading)}</small>` : ""}${romajiOf(w, state.settings) ? `<small class="romaji">${esc(romajiOf(w, state.settings))}</small>` : ""}<small>${esc(w.meaning)}</small></li>`,
           )
           .join("")}</ul>`;
       return `
@@ -809,7 +708,7 @@ function stepBody(step) {
         </div>`;
     }
     case "immerse": {
-      const { text, links } = CHAPTERS[chapterNow()].enjoy;
+      const { text, links } = CHAPTERS[chapterNow(state, LESSONS)].enjoy;
       return `
         <p class="enjoy">${esc(text)}</p>
         <div class="row">
@@ -892,18 +791,18 @@ function lessonList() {
   const open = ui.section ?? LESSONS[at].chapter;
   const sections = [...new Set(LESSONS.map((l) => l.chapter))];
   const item = (l, i) => {
-    const status = statusOf(i);
+    const status = statusOf(state, LESSONS, i);
     const [mark, name] = MARKS[status];
     return `<li><button class="pick ${status}" ${i === at ? 'aria-current="true"' : ""} data-action="open-lesson" data-i="${i}">
       <span class="mark" ${name ? `title="${name}" role="img" aria-label="${name}"` : ""}>${mark}</span><span>${esc(l.title)}</span></button></li>`;
   };
   return `
     <details class="lessons" ${ui.lessonsOpen ? "open" : ""}>
-      <summary>Lessons <span class="muted">${learned()} learned of ${LESSONS.length}</span></summary>
+      <summary>Lessons <span class="muted">${learnedCount(state, LESSONS)} learned of ${LESSONS.length}</span></summary>
       <div>${sections
         .map((name) => {
           const own = LESSONS.flatMap((l, i) => (l.chapter === name ? [i] : []));
-          const done = own.filter((i) => statusOf(i) === "learned").length;
+          const done = own.filter((i) => statusOf(state, LESSONS, i) === "learned").length;
           return `
             <details name="section" data-section="${esc(name)}" ${name === open ? "open" : ""}>
               <summary>${esc(name)} <span class="muted">${done}/${own.length}</span></summary>
@@ -917,7 +816,7 @@ function lessonList() {
 const guideView = () => `<div class="guide-grid">${lessonList()}${reader()}</div>`;
 
 function wordRow(w, button) {
-  return `<li><div><b class="jp">${esc(w.word)}</b>${w.reading ? `<span class="jp">${esc(w.reading)}</span>` : ""}${romajiOf(w) ? `<span class="romaji">${esc(romajiOf(w))}</span>` : ""}<p>${esc(w.meanings.join(" / "))}</p></div>${button}</li>`;
+  return `<li><div><b class="jp">${esc(w.word)}</b>${w.reading ? `<span class="jp">${esc(w.reading)}</span>` : ""}${romajiOf(w, state.settings) ? `<span class="romaji">${esc(romajiOf(w, state.settings))}</span>` : ""}<p>${esc(w.meanings.join(" / "))}</p></div>${button}</li>`;
 }
 
 function resultsList() {
@@ -1028,7 +927,7 @@ function settingsView() {
         <label class="field"><span>Deck</span>${deckField}</label>
         <div class="targets">
           <span class="field-label">Reviews per session</span>
-          ${[10, 30, 60]
+          ${LENGTHS
             .map((len) => `<label class="field small"><span>${len} min</span><input type="number" min="1" max="999" name="target-${len}" value="${s.targets[len]}"></label>`)
             .join("")}
         </div>
@@ -1089,8 +988,8 @@ setInterval(() => {
     if (Date.now() % 10000 < 1000) save(); // about every 10 s
   }
   if (!step || !el) return;
-  el.textContent = clock(elapsed(step));
-  if (elapsed(step) >= step.minutes * 60 && !el.closest(".timer").classList.contains("over")) render();
+  el.textContent = clock(elapsed(step, Date.now()));
+  if (isOver(step, Date.now()) && !el.closest(".timer").classList.contains("over")) render();
 }, 1000);
 
 // While the Anki step is open, keep the review count fresh.
@@ -1099,7 +998,7 @@ setInterval(() => {
 }, 5000);
 
 applyTheme();
-if (ui.view === "session") startClock(activeStep());
+if (ui.view === "session") startClock(activeStep(), Date.now());
 render();
 refreshAnki({ connect: true }).then(() => {
   if (ui.view === "session") onStepEnter();

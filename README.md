@@ -41,7 +41,7 @@ No framework, no build step, no dependencies.
 | `public/js/core/japanese/dictionary.js` | Finds the word at a position and undoes conjugations |
 | `public/js/lookup.js` | The word popup |
 | `public/js/core/progress.js` | Levels, EXP and roadmap chapters |
-| `public/js/content.js` | What each session is made of |
+| `public/js/core/session.js` | What each session is made of |
 | `tools/` | Scripts that build `public/data/guide/` and `public/data/dict/` from their sources |
 
 ```powershell

@@ -27,6 +27,7 @@ public/
       session.js  recipes, steps, the step clock, what a session earns
       progress.js levels, chapters, when a lesson counts as learned
       reading.js  the bookmark in the guide
+      check.js    the questions after a lesson
       words.js    the saved-word list
       random.js   shuffle
       japanese/   text.js · romaji.js · dates.js · conjugation.js · dictionary.js
@@ -133,7 +134,7 @@ One commit per step, with the tests passing and the app opened after each:
 2. [x] `test/architecture.test.js`: reads the imports and fails when one breaks the table above.
 3. [x] Extract what is repeated: `ui/html.js`, `ui/components.js`, `ui/gloss.js`, `core/random.js`, `core/japanese/text.js`.
 4. [x] Split `dict.js` into `conjugation.js` and `dictionary.js`; its loading goes to `io/data.js`.
-5. [ ] Take the session, bookmark and saved-word rules out of `app.js` into `core/`, with tests.
+5. [x] Take the session, bookmark and saved-word rules out of `app.js` into `core/`, with tests.
 6. [ ] Add `app/store.js` and `io/storage.js`; replace the `save()` and `render()` calls.
 7. [ ] Move the actions to `app/` and turn the step checks into the step tables.
 8. [ ] One file per view, then split `styles.css`. `app.js` is gone and `main.js` is left.

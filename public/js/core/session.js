@@ -1,0 +1,92 @@
+// A study session: what it's made of, its clock, and what finishing it earns.
+import { cleared, episodes, levelFor, totalExp } from "./progress.js";
+
+// Minutes are a guide, not a rule; each one finished is 1 EXP.
+export const RECIPES = {
+  10: { name: "Busy day", jp: "忙しい日", steps: [["anki", 10]] },
+  30: { name: "Normal day", jp: "普通の日", steps: [["anki", 15], ["grammar", 10], ["speak", 5]] },
+  60: { name: "Good day", jp: "いい日", steps: [["anki", 20], ["grammar", 10], ["speak", 5], ["immerse", 25]] },
+};
+export const LENGTHS = Object.keys(RECIPES).map(Number);
+
+export const STEPS = {
+  anki: { title: "Anki", jp: "復習" },
+  grammar: { title: "Grammar", jp: "文法" },
+  kana: { title: "Kana", jp: "かな" },
+  speak: { title: "Speak", jp: "話す" },
+  // Time for something you like shouldn't have a clock on it.
+  immerse: { title: "Enjoy something", jp: "楽しむ", untimed: true },
+};
+
+/** The day a moment belongs to, as it's saved: "2026-12-18". */
+export function dateKey(date) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** [step, minutes] pairs. Kana mode puts kana drills where grammar would be. */
+export const stepsOf = (length, kanaMode) =>
+  RECIPES[length].steps.map(([id, minutes]) => [id === "grammar" && kanaMode ? "kana" : id, minutes]);
+
+export const newSession = (length, date, kanaMode) => ({
+  date,
+  length,
+  steps: stepsOf(length, kanaMode).map(([id, minutes]) => ({ id, minutes, status: "todo", elapsed: 0, runningSince: null })),
+});
+
+export const activeStep = (session) => session?.steps.find((s) => s.status === "todo");
+
+/* ---------- the clock: elapsed in seconds, now and runningSince in milliseconds ---------- */
+
+export const elapsed = (step, now) => step.elapsed + (step.runningSince ? (now - step.runningSince) / 1000 : 0);
+export const isOver = (step, now) => elapsed(step, now) >= step.minutes * 60;
+
+export function startClock(step, now) {
+  if (step && !STEPS[step.id].untimed && !step.runningSince) step.runningSince = now;
+}
+
+export function stopClock(step, now) {
+  if (!step?.runningSince) return;
+  step.elapsed = elapsed(step, now);
+  step.runningSince = null;
+}
+
+/** A saved session as it should continue today, or null. */
+export function restoreSession(session, today) {
+  // One left open on an earlier day is dropped, not held against you.
+  if (!session || session.date !== today) return null;
+  for (const step of session.steps) {
+    // Follow the current recipe if its timings changed since the session began.
+    const planned = RECIPES[session.length].steps.find(([id]) => id === step.id);
+    if (planned) step.minutes = planned[1];
+    // A clock left running when the tab closed only counts up to the last time it ticked.
+    stopClock(step, Math.max(step.runningSince, session.lastTick ?? step.runningSince));
+  }
+  return session;
+}
+
+/* ---------- finishing ---------- */
+
+/** Skipping everything earns no stamp. */
+export const deservesStamp = (session) => session.steps.some((s) => s.status === "done");
+
+/** Closes the session in `state` and stamps its day. Returns what the finish screen tells about it. */
+export function stampSession(state, lessons) {
+  const session = state.current;
+  const before = { exp: totalExp(state.days), chapter: state.chapter };
+  const day = (state.days[session.date] ||= { sessions: [], notes: [] });
+  const timed = Math.round(session.steps.reduce((sum, s) => sum + s.elapsed, 0) / 60);
+  const exp = session.steps.reduce((sum, s) => sum + (s.status === "done" ? s.minutes : 0), 0);
+  day.sessions.push({ length: session.length, timed, exp });
+  state.current = null;
+  state.chapter = cleared(state, lessons);
+  return {
+    exp,
+    from: levelFor(before.exp),
+    to: levelFor(before.exp + exp),
+    clearedChapter: state.chapter > before.chapter ? state.chapter - 1 : null,
+    firstToday: day.sessions.length === 1,
+    episode: episodes(state.days),
+    learned: session.learned ?? [],
+  };
+}

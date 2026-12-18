@@ -88,3 +88,21 @@ export function lessonStatus(lesson, isRead, passed = []) {
 /** Read lessons still to be learned, oldest first, leaving out any passed today. */
 export const lessonsToCheck = (lessons, readCount, checks, today) =>
   lessons.flatMap((l, i) => (lessonStatus(l, i < readCount, checks[i]) === "read" && !checks[i]?.includes(today) ? [i] : []));
+
+/* ---------- where you stand, from the saved state ---------- */
+
+/** Every day you studied is an episode. */
+export const episodes = (days) => Object.values(days).filter((d) => d.sessions?.length).length;
+
+export const statusOf = (state, lessons, i) => lessonStatus(lessons[i], i < state.grammarIndex, state.checks[i]);
+export const learnedCount = (state, lessons) => lessons.filter((_, i) => statusOf(state, lessons, i) === "learned").length;
+
+export const standing = (state, lessons) => ({
+  words: state.known,
+  lessons: learnedCount(state, lessons),
+  days: episodes(state.days),
+});
+
+/** How many chapters are behind you. state.chapter remembers, so it never goes back down. */
+export const cleared = (state, lessons) => Math.max(state.chapter, chaptersCleared(standing(state, lessons)));
+export const chapterNow = (state, lessons) => Math.min(cleared(state, lessons), CHAPTERS.length - 1);
