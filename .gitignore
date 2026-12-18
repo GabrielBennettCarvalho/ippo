@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Personal Claude Code settings
+.claude/settings.local.json
