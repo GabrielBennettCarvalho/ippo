@@ -3,17 +3,21 @@
 A small app for studying Japanese a bit every day, next to Anki.
 
 I stopped doing Anki for a few months, and the pile of overdue cards made it hard to come back.
-With ippo you choose how long you have (10, 30 or 60 minutes) and it goes through the day's steps:
-some Anki reviews, a grammar lesson, making a few sentences out loud, and on long days watching or
-reading something you like. After that the day gets its 済 stamp, however many cards are still due.
+ippo gives you a short plan for the day: ten Anki cards, one part of a grammar lesson and three sentences to
+listen to and repeat. "Just do" opens the next thing on it. You can also open anything else yourself, and it
+counts just the same. When the plan is done the day gets its 済 stamp, however many cards are still due, and
+ippo suggests one more thing if you want to go on.
+There are also set sessions of 10, 30 and 60 minutes.
 
 What else it does:
 
-- It has all of Tae Kim's grammar guide, cut into short parts. After a lesson it shows three example
-  sentences in English for you to say in Japanese. Get them right on two different days and the
-  lesson counts as learned.
-- Click a Japanese word to look it up, conjugated or not (right-click if it's on a button). You can
-  save words to a list.
+- It has all of Tae Kim's grammar guide, cut into short parts. After a lesson comes a short test:
+  the first time you pick the right sentence, the next time you say it yourself. Pass it on two different
+  days and the lesson counts as learned.
+- Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or type it in
+  the box at the top. You can save words to a list.
+- The sentences come from Anki cards you know, with their recorded voice. At first you only repeat them.
+  Later chapters have you say them from memory, change them, and then make your own.
 - You earn levels for time, and clear the chapters of a roadmap with words, grammar and days.
 
 ## Running it
@@ -41,7 +45,7 @@ them better than the old scheduler.
 ## The code
 
 It's plain JavaScript: `server.js` serves the files in `public/`, and there's nothing to build.
-[CLAUDE.md](CLAUDE.md) explains how it's organized. To run the tests:
+[CLAUDE.md](CLAUDE.md) explains how it's organized and [ROADMAP.md](ROADMAP.md) has the ideas for later. To run the tests:
 
 ```powershell
 npm test
