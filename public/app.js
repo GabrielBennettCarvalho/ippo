@@ -162,20 +162,24 @@ const chapterNow = () => Math.min(cleared(), CHAPTERS.length - 1);
 
 /* ---------- the grammar guide ---------- */
 
-const lessons = new Map(); // lesson number → its JSON, "loading" or "failed"
+const lessons = new Map(); // lesson number → its JSON, or "failed"
+const loads = new Map(); // lesson number → promise that settles once it's in lessons
 
 const fetchLesson = (i) =>
   fetch(`/guide/${String(i).padStart(2, "0")}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no lesson"))));
 
+function loadLesson(i) {
+  if (!loads.has(i)) {
+    const load = fetchLesson(i).catch(() => "failed");
+    loads.set(i, load.then((data) => lessons.set(i, data)));
+  }
+  return loads.get(i);
+}
+
 function lessonText(i) {
   if (!lessons.has(i)) {
-    lessons.set(i, "loading");
-    fetchLesson(i)
-      .catch(() => "failed")
-      .then((data) => {
-        lessons.set(i, data);
-        render();
-      });
+    loadLesson(i).then(render);
+    return "loading";
   }
   return lessons.get(i);
 }
@@ -251,11 +255,15 @@ function answer(gotIt) {
   nextCheck();
 }
 
+/** Draws, then scrolls back up to what's new. Never down: that reads as the page jumping. */
 function showTop(selector) {
   render();
   const top = document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
-  window.scrollTo({ top: Math.max(0, scrollY + top - 24) });
+  window.scrollTo({ top: ui.view === "guide" ? 0 : Math.min(scrollY, Math.max(0, scrollY + top - 24)) });
 }
+
+/** Waits for the lesson first, so the old text stays until the new one is there. */
+const showReader = () => loadLesson(readingAt().lesson).then(() => showTop(".reader"));
 
 /* ---------- anki ---------- */
 
@@ -436,12 +444,12 @@ const actions = {
       s.readingDone = true;
       s.toCheck = statusOf(lesson) === "read" ? [lesson] : [];
       nextCheck();
-    } else showTop(".reader");
+    } else showReader();
   },
   "read-back": () => {
     const { lesson, part } = readingAt();
     readTo(lesson, part - 1);
-    showTop(".reader");
+    showReader();
   },
   reveal: () => {
     state.current.check.shown = true;
@@ -454,18 +462,20 @@ const actions = {
     const lesson = Number(el.dataset.i);
     ui.guide = { lesson, part: lesson === state.grammarIndex ? state.grammarPart : 0 };
     if (!WIDE.matches) ui.lessonsOpen = false;
-    showTop(".reader");
+    showReader();
   },
   "open-part": (el) => {
     readTo(readingAt().lesson, Number(el.dataset.i));
-    showTop(".reader");
+    showReader();
   },
   "read-stop": () => {
     state.current.lesson = state.grammarIndex;
     finishStep("done");
   },
   "read-retry": () => {
-    lessons.delete(readingAt().lesson);
+    const { lesson } = readingAt();
+    lessons.delete(lesson);
+    loads.delete(lesson);
     render();
   },
   forget: (el) => {

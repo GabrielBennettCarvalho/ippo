@@ -40,7 +40,7 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--paper); }
+html { background: var(--paper); scrollbar-gutter: stable; } /* no sideways shift when the scrollbar comes and goes */
 body {
   margin: 0;
   color: var(--ink);
