@@ -1,4 +1,7 @@
 // Talks to Anki through the AnkiConnect add-on (it listens on 127.0.0.1:8765).
+import { isJapanese } from "../core/japanese/text.js";
+import { shuffle } from "../core/random.js";
+
 const ENDPOINT = "http://127.0.0.1:8765";
 
 async function invoke(action, params = {}) {
@@ -39,8 +42,6 @@ export async function deckDue(deck) {
   return { review: s.review_count, learn: s.learn_count, fresh: s.new_count };
 }
 
-const HAS_JAPANESE = /[぀-ヿ㐀-鿿]/;
-
 function clean(html) {
   const doc = new DOMParser().parseFromString(
     String(html).replace(/\[sound:[^\]]*\]/g, ""),
@@ -51,15 +52,6 @@ function clean(html) {
     .replace(/\[[^\]]*\]/g, "") // furigana written as 漢字[かんじ]
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function shuffle(list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 
 /**
@@ -79,14 +71,14 @@ export async function wordsToUse(deck, count = 3) {
     const fields = Object.entries(card.fields)
       .map(([name, f]) => [name, clean(f.value)])
       .filter(([, v]) => v);
-    const japanese = fields.filter(([, v]) => HAS_JAPANESE.test(v));
+    const japanese = fields.filter(([, v]) => isJapanese(v));
     const named = japanese.find(
       ([n]) => /word|vocab|expression/i.test(n) && !/meaning|english|translation|audio|reading|furigana|kana|sentence|notes/i.test(n),
     );
     const word = (named || japanese.sort((a, b) => a[1].length - b[1].length)[0])?.[1];
     if (!word || seen.has(word)) continue;
 
-    const meanings = fields.filter(([n, v]) => /meaning|english|translation/i.test(n) && !HAS_JAPANESE.test(v));
+    const meanings = fields.filter(([n, v]) => /meaning|english|translation/i.test(n) && !isJapanese(v));
     const meaning = (meanings.find(([n]) => !/sentence/i.test(n)) || [])[1] || "";
     const reading = fields.find(([n, v]) => /reading/i.test(n) && !/sentence/i.test(n) && v !== word)?.[1] || "";
     seen.add(word);

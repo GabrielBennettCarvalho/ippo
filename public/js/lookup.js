@@ -1,8 +1,8 @@
 // The word popup: click a Japanese word, or right-click it anywhere (buttons included).
-import { isJapanese, loadDictionary, lookup } from "./dict.js";
-
-const esc = (v) =>
-  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+import { isJapanese } from "./core/japanese/text.js";
+import { loadDictionary, lookup } from "./dict.js";
+import { esc } from "./ui/html.js";
+import { readGloss } from "./ui/gloss.js";
 
 /** The text node and character under a point, or null when the point is on blank space. */
 function characterAt(x, y) {
@@ -99,10 +99,9 @@ export function installLookup(words) {
     // Names the app gives things (chapter titles, 済) carry their own reading and meaning.
     const named = event.target.closest?.("[data-gloss]");
     if (named) {
-      const [reading, meaning] = named.dataset.gloss.split("|");
       const range = document.createRange();
       range.selectNodeContents(named);
-      return show({ word: named.dataset.word || named.textContent.trim(), reading, kind: "", meanings: [meaning], how: [] }, range, words);
+      return show(readGloss(named), range, words);
     }
     try {
       await loadDictionary();

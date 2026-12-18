@@ -5,6 +5,10 @@ import { loadDictionary, search } from "./dict.js";
 import { hideLookup, installLookup } from "./lookup.js";
 import { dateParts } from "./core/japanese/dates.js";
 import { romaji } from "./core/japanese/romaji.js";
+import { shuffle } from "./core/random.js";
+import { clock, esc, num } from "./ui/html.js";
+import { gloss } from "./ui/gloss.js";
+import { button, chapterName, datePart, episodeTag, goalRows, outsideLink, progressBar } from "./ui/components.js";
 import * as anki from "./io/anki.js";
 
 /* ---------- state ---------- */
@@ -105,26 +109,10 @@ darkQuery.addEventListener("change", () => {
 
 /* ---------- helpers ---------- */
 
-const esc = (v) =>
-  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-const fmt = (sec) => {
-  const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-};
-
-const num = (n) => Number(n).toLocaleString("en-US");
-
-/** Marks Japanese whose meaning here isn't the dictionary's first guess. */
-const gloss = (reading, meaning, word = "") =>
-  `data-gloss="${esc(`${reading}|${meaning}`)}"${word ? ` data-word="${esc(word)}"` : ""}`;
-const datePart = (p) => `<span ${gloss(p.reading, p.meaning, p.word)}>${p.text}</span>`;
 function todayJp() {
   const { month, day, weekday } = dateParts(new Date());
   return `${datePart(month)}${datePart(day)}（${datePart(weekday)}）`;
 }
-const episodeTag = (n, extra = "") => `<span class="ep" ${gloss(`だい${n}わ`, `episode ${n}`, `第${n}話`)}>第${n}話${extra}</span>`;
-
 /** Romaji for a word that has a reading, or is kana already; "" when switched off. */
 const romajiOf = (w) => (state.settings.romaji ? romaji(w.reading || w.word) : "");
 
@@ -221,7 +209,7 @@ async function nextCheck() {
   try {
     const { examples } = await fetchLesson(lesson);
     if (state.current !== s) return; // the session ended meanwhile
-    const questions = [...examples].sort(() => Math.random() - 0.5).slice(0, QUESTIONS);
+    const questions = shuffle(examples).slice(0, QUESTIONS);
     s.check = { lesson, questions, at: 0, shown: false, missed: 0 };
   } catch {
     return nextCheck(); // it stays due, so it comes back another day
@@ -621,18 +609,6 @@ function ankiStrip() {
     </section>`;
 }
 
-const chapterName = (c) => `<span class="jp" ${gloss(c.reading, c.name)}>${c.jp}</span>`;
-
-function goalRows(chapter) {
-  return `<ul class="goals">${goalsOf(chapter, have())
-    .map(
-      (g) => `<li class="${g.done ? "met" : ""}">
-        <span>${g.name}</span><span class="n">${g.done ? "✓ " : ""}${num(g.now)} / ${num(g.need)}</span>
-        <div class="progress ${g.done ? "full" : ""}"><span style="width:${(g.now / g.need) * 100}%"></span></div></li>`,
-    )
-    .join("")}</ul>`;
-}
-
 /** Level and current chapter, like a status window in an RPG. */
 function statusCard() {
   const lv = levelFor(totalExp(state.days));
@@ -641,11 +617,11 @@ function statusCard() {
     <section class="status">
       <div class="lv">
         <span class="lv-n">Lv. <b>${lv.level}</b></span>
-        <div class="progress exp"><span style="width:${(lv.into / lv.need) * 100}%"></span></div>
+        ${progressBar((lv.into / lv.need) * 100, "exp")}
         <span class="cap">${lv.into} / ${lv.need} EXP</span>
       </div>
       <p class="chapter-name"><span class="no">${c.no}</span> ${chapterName(c)} <span class="muted">${c.name}</span></p>
-      ${goalRows(chapterNow())}
+      ${goalRows(chapterNow(), have())}
       <button class="link" data-action="nav" data-to="roadmap">See the whole road</button>
     </section>`;
 }
@@ -662,7 +638,7 @@ function roadmapView() {
           <span class="stone">${where === "past" ? "済" : "一二三四五"[i]}</span>
           <div>
             <h2>${chapterName(c)} <small>${c.name}</small></h2>
-            ${where === "past" ? "" : goalRows(i)}
+            ${where === "past" ? "" : goalRows(i, have())}
           </div>
         </li>`;
       }).join("")}
@@ -714,7 +690,7 @@ function resumeCard() {
       </div>
       <div class="row tight">
         <button class="link" data-action="discard">Discard</button>
-        <button class="btn primary" data-action="resume">Resume</button>
+        ${button("resume", "Resume")}
       </div>
     </section>`;
 }
@@ -768,7 +744,7 @@ function timerRow(step) {
   const over = elapsed(step) >= step.minutes * 60;
   return `
     <div class="timer ${over ? "over" : ""}">
-      <span data-timer>${fmt(elapsed(step))}</span><span class="of">/ ${step.minutes}:00</span>
+      <span data-timer>${clock(elapsed(step))}</span><span class="of">/ ${step.minutes}:00</span>
       ${over ? `<span class="tag">時間</span>` : ""}
       <button class="link" data-action="pause">${step.runningSince ? "Pause" : "Resume"}</button>
     </div>`;
@@ -782,14 +758,14 @@ function stepBody(step) {
       const goal = target();
       if (a.status !== "ok") {
         return `<p>About <strong>${goal} reviews</strong>.</p>
-          <div class="row"><button class="btn primary" data-action="done">Done</button>
-          <button class="btn ghost" data-action="retry-anki">Connect Anki</button></div>`;
+          <div class="row">${button("done", "Done")}
+          ${button("retry-anki", "Connect Anki", "ghost")}</div>`;
       }
       const reviewed = a.reviewed ?? 0;
       const pct = Math.min(100, Math.round((reviewed / goal) * 100));
       const reached = reviewed >= goal;
       return `
-        <div class="progress ${reached ? "full" : ""}"><span style="width:${pct}%"></span></div>
+        ${progressBar(pct, reached ? "full" : "")}
         <p class="count"><strong>${reviewed}</strong> / ${goal}${a.due ? `<span class="muted"> · ${num(a.due.review + a.due.learn)} due</span>` : ""}
           ${reached ? `<span class="tag ok">Goal reached</span>` : ""}</p>
         <p class="hint">3-second rule: blank after 3 seconds → <em>Again</em>.</p>
@@ -802,14 +778,14 @@ function stepBody(step) {
       if (state.current.check) return checkCard(state.current.check);
       if (state.grammarIndex < LESSONS.length) return reader();
       return `<p>You've read the whole guide. Reread a lesson that still feels shaky.</p>
-        <div class="row"><button class="btn primary" data-action="done">Done</button>
+        <div class="row">${button("done", "Done")}
         <button class="btn ghost" data-action="nav" data-to="guide">Pick a lesson</button></div>`;
     case "kana":
       return `
         <p class="hint">Hiragana and katakana until they're quick again.</p>
         <div class="row">
-          <a class="btn ghost" href="${esc(s.kanaUrl)}" target="_blank" rel="noopener">Open kana drill ↗</a>
-          <button class="btn primary" data-action="done">Done</button>
+          ${outsideLink(s.kanaUrl, "Open kana drill ↗", "btn ghost")}
+          ${button("done", "Done")}
         </div>`;
     case "speak": {
       const list = a.words;
@@ -828,8 +804,8 @@ function stepBody(step) {
         <p class="hint">${ready || list === "loading" ? "Say a new sentence with each word." : "Pick 3 words from today's cards and say a new sentence with each."}</p>
         ${lesson ? `<p class="hint">Try to use: <em>${esc(lesson.title)}</em></p>` : ""}
         <div class="row">
-          <button class="btn primary" data-action="done">Done</button>
-          ${ready ? `<button class="btn ghost" data-action="more-words">Other words</button>` : list === "loading" ? "" : `<button class="btn ghost" data-action="more-words">Get words from Anki</button>`}
+          ${button("done", "Done")}
+          ${ready ? button("more-words", "Other words", "ghost") : list === "loading" ? "" : button("more-words", "Get words from Anki", "ghost")}
         </div>`;
     }
     case "immerse": {
@@ -837,8 +813,8 @@ function stepBody(step) {
       return `
         <p class="enjoy">${esc(text)}</p>
         <div class="row">
-          <button class="btn primary" data-action="done">Done</button>
-          ${links.map(([name, url]) => `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${esc(name)} ↗</a>`).join("")}
+          ${button("done", "Done")}
+          ${links.map(([name, url]) => outsideLink(url, `${esc(name)} ↗`, "btn ghost")).join("")}
         </div>`;
     }
   }
@@ -854,9 +830,9 @@ function checkCard({ lesson, questions, at, shown }) {
       ${
         shown
           ? `<p class="answer jp">${ja}</p>
-             <div class="row"><button class="btn primary" data-action="got-it">Got it</button><button class="btn ghost" data-action="not-yet">Not yet</button></div>`
+             <div class="row">${button("got-it", "Got it")}${button("not-yet", "Not yet", "ghost")}</div>`
           : `<p class="hint">Say it in Japanese. Close counts.</p>
-             <div class="row"><button class="btn primary" data-action="reveal">Show answer</button></div>`
+             <div class="row">${button("reveal", "Show answer")}</div>`
       }
     </section>`;
 }
@@ -872,7 +848,7 @@ function reader() {
   if (data === "loading") return `<article class="reader">${head}<p class="muted">…</p></article>`;
   if (data === "failed")
     return `<article class="reader">${head}<p>The lesson didn't load. Is ippo still running?</p>
-      <div class="row"><button class="btn ghost" data-action="read-retry">Try again</button></div></article>`;
+      <div class="row">${button("read-retry", "Try again", "ghost")}</div></article>`;
   const now = data.parts[Math.min(part, data.parts.length - 1)];
   const last = part + 1 >= parts;
   const rows = now.words.split("<li>").length - 1;
@@ -891,11 +867,11 @@ function reader() {
       <div class="guide">${now.html}</div>
       <div class="row">
         <button class="btn primary" data-action="read-next">${last ? "Finish lesson" : "Next part"}</button>
-        ${inSession ? `<button class="btn ghost" data-action="read-stop">Stop here for today</button>` : ""}
+        ${inSession ? button("read-stop", "Stop here for today", "ghost") : ""}
         ${part > 0 ? `<button class="link" data-action="read-back">Previous part</button>` : ""}
       </div>
-      <p class="credit">From <a href="https://guidetojapanese.org/learn/grammar" target="_blank" rel="noopener">Tae Kim's Guide to Learning Japanese</a>,
-        <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>. Reformatted into short parts.</p>
+      <p class="credit">From ${outsideLink("https://guidetojapanese.org/learn/grammar", "Tae Kim's Guide to Learning Japanese")},
+        ${outsideLink("https://creativecommons.org/licenses/by-nc-sa/3.0/us/", "CC BY-NC-SA 3.0")}. Reformatted into short parts.</p>
       </div>
     </article>`;
 }
@@ -966,8 +942,8 @@ function wordsView() {
             .join("")}</ul>`
         : `<p class="muted">Click any Japanese word in ippo and save it. It shows up here.</p>`
     }
-    <p class="credit">Dictionary: <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project" target="_blank" rel="noopener">JMdict</a> by the EDRDG,
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>`;
+    <p class="credit">Dictionary: ${outsideLink("https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project", "JMdict")} by the EDRDG,
+      ${outsideLink("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}.</p>`;
 }
 
 function sessionView() {
@@ -1113,7 +1089,7 @@ setInterval(() => {
     if (Date.now() % 10000 < 1000) save(); // about every 10 s
   }
   if (!step || !el) return;
-  el.textContent = fmt(elapsed(step));
+  el.textContent = clock(elapsed(step));
   if (elapsed(step) >= step.minutes * 60 && !el.closest(".timer").classList.contains("over")) render();
 }, 1000);
 

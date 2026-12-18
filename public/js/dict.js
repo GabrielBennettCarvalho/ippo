@@ -1,6 +1,8 @@
 // Word lookup: finds the Japanese word at a position in a piece of text, undoing
 // conjugations (食べなかった → 食べる) the way Yomitan-style dictionaries do.
 
+import { isJapanese } from "./core/japanese/text.js";
+
 let loading = null;
 let entries = [];
 const index = new Map(); // written form → entry numbers
@@ -259,8 +261,6 @@ function match(text) {
   return entry;
 }
 
-const JAPANESE = /[\u3005\u3040-\u30ff\u3400-\u9fff]/;
-export const isJapanese = (ch) => JAPANESE.test(ch || "");
 const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
 
 /**
