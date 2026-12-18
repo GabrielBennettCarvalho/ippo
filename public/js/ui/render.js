@@ -4,17 +4,21 @@ import { header } from "./header.js";
 import { clock } from "./html.js";
 import { hideLookup } from "./lookup.js";
 import { applyTheme } from "./theme.js";
+import { checkView } from "./views/check.js";
 import { doneView } from "./views/done.js";
 import { guideView } from "./views/guide.js";
 import { homeView } from "./views/home.js";
 import { roadmapView } from "./views/roadmap.js";
 import { sessionView } from "./views/session.js";
+import { speakView } from "./views/speak.js";
 import { settingsView } from "./views/settings.js";
 import { resultsList, wordsView } from "./views/words.js";
 
 const VIEWS = {
   home: homeView,
   session: sessionView,
+  check: checkView,
+  speak: speakView,
   done: doneView,
   roadmap: roadmapView,
   guide: guideView,
@@ -25,6 +29,14 @@ const VIEWS = {
 export function createRenderer(store, root) {
   const { state, ui } = store;
   let drawn = null; // the view on screen
+  let composing = false; // a word half typed in Japanese, which a redraw would cut short
+  let waiting = false;
+
+  document.addEventListener("compositionstart", () => (composing = true));
+  document.addEventListener("compositionend", () => {
+    composing = false;
+    if (waiting) setTimeout(draw); // after the word has gone into the box
+  });
 
   /** Back up to what's new. Never down: that reads as the page jumping. */
   function scrollBack(target) {
@@ -34,6 +46,8 @@ export function createRenderer(store, root) {
   }
 
   function draw() {
+    waiting = composing;
+    if (waiting) return;
     applyTheme(state.settings);
     if (ui.view !== drawn) hideLookup();
     drawn = ui.view;
@@ -60,8 +74,13 @@ export function createRenderer(store, root) {
     ui.scroll = null;
   }
 
-  /** The ticking clock, without redrawing the whole page. */
+  /** The ticking clocks, without redrawing the whole page. */
   function drawClock() {
+    const run = document.querySelector("[data-run]");
+    if (run) {
+      run.textContent = clock(elapsed(state.today, Date.now()));
+      run.classList.toggle("paused", !state.today.runningSince);
+    }
     const step = activeStep(state.current);
     const el = document.querySelector("[data-timer]");
     if (!step || !el) return;

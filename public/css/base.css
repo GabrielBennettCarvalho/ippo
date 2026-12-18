@@ -9,7 +9,9 @@
   --ink-2: #5e554b;
   --ink-3: #998e80;
   --line: #ded4c3;
+  --edge: #d3c7b2; /* the edge of a sheet of paper */
   --shu: #c23b22; /* vermilion, the color of a hanko stamp */
+  --ao: #2f5f8a; /* blue, for Saturdays */
   --ok: #4d6b4a;
   --glow: #fff6e6;
   --tone: #1e1a1622; /* manga screentone dots */
@@ -17,7 +19,8 @@
   --stamp-blend: multiply;
   --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
   --sans: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
-  --jp: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  /* A schoolbook font: its characters look the way you write them. Latin letters and numbers stay in the sans. */
+  --jp: "Segoe UI Variable Text", "Segoe UI", "UD Digi Kyokasho NP", "Klee One", "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --r: 14px;
 }
 
@@ -30,8 +33,10 @@
   --ink: #ede5d7;
   --ink-2: #b2a796;
   --ink-3: #7b7164;
-  --line: #2f2a23;
+  --line: #39332a;
+  --edge: #3d362c;
   --shu: #e2583b;
+  --ao: #8fb6da;
   --ok: #86a982;
   --glow: #231c14;
   --tone: #ede5d714;
@@ -68,5 +73,5 @@ strong { font-weight: 650; }
 .muted { color: var(--ink-2); }
 
 #app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
-.view:not(.view-guide) { max-width: 1120px; margin: 0 auto; }
-.view:is(.view-session, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; }
+.view:is(.view-session, .view-check, .view-speak, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; margin: 0 auto; }
+.view-home { max-width: 1640px; margin: 0 auto; }

@@ -1,16 +1,17 @@
-// Reading the guide, and the questions that come after a lesson.
+// Reading the guide, and the test that comes after a lesson.
 import { LESSONS } from "../../data/guide/index.js";
-import { answerCheck, newCheck, recordCheck } from "../core/check.js";
-import { lessonStatus, lessonsToCheck } from "../core/progress.js";
+import { choose, isOver, newCheck, nextQuestion, recordCheck } from "../core/check.js";
+import { lessonsToCheck } from "../core/progress.js";
 import { bookmark, isPastEnd, moveBookmark, opening, settle } from "../core/reading.js";
+import { dateKey } from "../core/session.js";
 
 const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
 
 /** Where you're reading: a session reads at the bookmark, browsing has its own place. */
 export const readingAt = ({ state, ui }) => (ui.view === "guide" && ui.guide ? ui.guide : bookmark(state, LESSONS));
 
-/** loadLesson: from io/data.js. finishStep: ends the session's grammar step. */
-export function createGrammar({ state, ui, update }, { loadLesson, finishStep }) {
+/** loadLesson: from io/data.js. finishStep: ends the session's grammar step. today: app/today.js. */
+export function createGrammar({ state, ui, now, update }, { loadLesson, finishStep, today, go }) {
   const here = () => readingAt({ state, ui });
 
   async function load(lesson) {
@@ -37,22 +38,57 @@ export function createGrammar({ state, ui, update }, { loadLesson, finishStep })
     });
   }
 
+  /** A part you've read only counts at the bookmark, so leafing through old lessons doesn't. */
+  const isNew = ({ lesson, part }) => lesson === state.grammarIndex && part === state.grammarPart;
+  const isDue = (lesson) => lessonsToCheck(LESSONS, lesson + 1, state.checks, dateKey(now())).includes(lesson);
+
   function turnPage(by) {
-    const { lesson, part } = here();
-    const place = { lesson, part: part + by };
-    if (ui.view === "session" && isPastEnd(place, LESSONS)) finishLesson(place);
-    else turnTo(place);
+    const read = here();
+    const place = { lesson: read.lesson, part: read.part + by };
+    const fresh = by > 0 && isNew(read);
+    if (isPastEnd(place, LESSONS)) return finishLesson(place, fresh ? read : null);
+    turnTo(place);
+    if (fresh) today.did("read", read);
   }
 
-  /* ---------- the check ---------- */
+  /** After a lesson comes its test. The last part only counts as read once that went well. */
+  async function finishLesson(place, read) {
+    const { lesson } = place;
+    const session = ui.view === "session" ? state.current : null;
+    today.begin(); // the day's plan is made before the bookmark moves on
+    const check = isDue(lesson) ? await checkFor(lesson, true) : null;
+    if (session && (state.current !== session || session.readingDone)) return;
+    if (check || session) update(() => moveBookmark(state, place, LESSONS));
+    if (read) check ? today.did("started") : today.did("read", read);
+    if (session) {
+      update(() => {
+        Object.assign(session, { check, lesson, readingDone: true });
+        ui.scroll = "quiz";
+      });
+      if (!check) finishStep("done");
+    } else if (check) {
+      update(() => (state.today.check = check));
+      go("check");
+    } else turnTo(place);
+  }
 
-  /** A check for the first lesson in line that loads. One that doesn't stays due for another day. */
+  /* ---------- the test ---------- */
+
+  /** A new test, or null when the lesson doesn't load. read: whether you come from reading it. */
+  const checkFor = (lesson, read = false) =>
+    loadLesson(lesson).then(
+      ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state.checks[lesson]), read }),
+      () => null,
+    );
+
+  /** What's being asked belongs to the session, or to today's plan on the test's own screen. */
+  const asking = () => (ui.view === "check" ? state.today : state.current);
+
+  /** The first lesson in line that loads. One that doesn't stays due for another day. */
   async function nextCheck(line) {
     for (const [i, lesson] of line.entries()) {
-      try {
-        const { examples } = await loadLesson(lesson);
-        return { check: newCheck(lesson, examples), toCheck: line.slice(i + 1) };
-      } catch {}
+      const check = await checkFor(lesson);
+      if (check) return { check, toCheck: line.slice(i + 1) };
     }
     return { check: null, toCheck: [] };
   }
@@ -71,46 +107,73 @@ export function createGrammar({ state, ui, update }, { loadLesson, finishStep })
     });
   }
 
-  async function finishLesson(place) {
-    const session = state.current;
-    const { lesson } = place;
-    const isDue = lessonStatus(LESSONS[lesson], true, state.checks[lesson]) === "read";
-    const next = await nextCheck(isDue ? [lesson] : []);
-    if (state.current !== session || session.readingDone) return;
+  function next(gotIt) {
+    const holder = asking();
+    const { check } = holder;
     update(() => {
-      moveBookmark(state, place, LESSONS);
-      Object.assign(session, next, { lesson, readingDone: true });
+      nextQuestion(check, gotIt);
+      if (!isOver(check)) return;
+      if (recordCheck(state, check, holder.date, LESSONS)) (holder.learned ||= []).push(check.lesson);
       ui.scroll = "quiz";
     });
-    if (!next.check) finishStep("done");
+    if (!isOver(check) || check.missed) return;
+    today.did("check", { lesson: check.lesson });
   }
 
-  async function answer(gotIt) {
-    const session = state.current;
-    const { check } = session;
-    if (check.at + 1 < check.questions.length) return update(() => answerCheck(check, gotIt));
+  /** Away from a test: on with the session, or to where you want. */
+  async function leaveCheck(to = "home") {
+    const holder = asking();
+    if (holder === state.current) {
+      const following = await nextCheck(holder.toCheck ?? []);
+      if (state.current !== holder) return;
+      update(() => Object.assign(holder, following));
+      if (!following.check && holder.readingDone) finishStep("done");
+      return;
+    }
+    update(() => (holder.check = null));
+    go(to);
+  }
 
-    const next = await nextCheck(session.toCheck);
-    if (state.current !== session || session.check !== check) return;
-    update(() => {
-      answerCheck(check, gotIt);
-      if (recordCheck(state, check, session.date, LESSONS)) (session.learned ||= []).push(check.lesson);
-      Object.assign(session, next);
-      ui.scroll = "quiz";
-    });
-    if (!next.check && session.readingDone) finishStep("done");
+  async function again() {
+    const holder = asking();
+    const { lesson, read } = holder.check;
+    const check = await checkFor(lesson, read);
+    if (check) update(() => (holder.check = check));
+  }
+
+  /** The test of one lesson, from today's plan. */
+  async function ask(lesson) {
+    today.begin();
+    const { check } = state.today;
+    const isUnderWay = check?.lesson === lesson && check.questions && !isOver(check);
+    if (!isUnderWay) update(() => (state.today.check = null));
+    go("check");
+    if (isUnderWay) return;
+    const fresh = await checkFor(lesson);
+    update(() => (state.today.check = fresh ?? { lesson, failed: true }));
   }
 
   return {
     start,
-    answer,
+    ask,
+    again,
+    next,
+    leaveCheck,
     turnPage,
+    choose: (option) => update(() => choose(asking().check, option)),
+    reveal: () => update(() => (asking().check.shown = true)),
+    /** Reads just the one part that's on today's plan. */
+    finishPart() {
+      const { lesson, part } = here();
+      update(() => moveBookmark(state, { lesson, part: part + 1 }, LESSONS));
+      today.did("read", { lesson, part });
+      go("home");
+    },
     openPart: (part) => turnTo({ lesson: here().lesson, part }),
     openLesson: (lesson) => turnTo(opening(state, lesson)),
     /** Makes sure the lesson on screen has its text. */
     preload: () => load(here().lesson),
     retry: () => update(() => delete ui.lessons[here().lesson]),
-    reveal: () => update(() => (state.current.check.shown = true)),
     stopReading() {
       update(() => (state.current.lesson = state.grammarIndex));
       finishStep("done");

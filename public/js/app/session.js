@@ -4,16 +4,17 @@ import { activeStep, dateKey, deservesStamp, newSession, stampSession, startCloc
 
 const SAVE_CLOCK_EVERY = 10_000; // ms
 
-export function createSession({ state, ui, now, update, record }, { anki, grammar, go }) {
-  // What each kind of step does when it begins, when it's finished, and every few seconds in between.
+export function createSession({ state, ui, now, update, record }, { anki, grammar, speaking, today, go }) {
+  // What each kind of step does when it begins and when it's finished.
+  // byHand: only you know it's done, so finishing it here also ticks it off today's list.
   const steps = {
     anki: {
       enter: () => anki.refresh(),
       leave: () => anki.countKnown(),
-      tick: () => ui.anki.status === "ok" && anki.refresh(),
     },
     grammar: { enter: () => grammar.start() },
-    speak: { enter: () => ui.anki.words?.length || anki.loadWords() },
+    kana: { byHand: true },
+    speak: { enter: () => ui.speaking || speaking.start(), byHand: true },
   };
 
   const step = () => activeStep(state.current);
@@ -34,9 +35,10 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
   return {
     drop,
     start(length) {
+      today.pause(); // the session has its own clock
       update(() => {
         state.current = newSession(length, dateKey(now()), state.settings.kanaMode);
-        ui.anki.words = null;
+        ui.speaking = null;
       });
       go("session");
     },
@@ -49,6 +51,7 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
         startClock(step(), time());
       });
       steps[done.id]?.leave?.();
+      if (status === "done" && steps[done.id]?.byHand) today.did(done.id);
       if (step()) enterStep();
       else finish();
     },
@@ -63,6 +66,7 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
 
     /** When ippo opens: connect to Anki, then carry on with a session left open. */
     async open() {
+      if (state.current && !step()) finish(); // all that was left is a kind of step that no longer exists
       if (ui.view === "session") runClock();
       await anki.refresh({ connect: true });
       if (ui.view === "session") enterStep();
@@ -74,6 +78,5 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
         record(() => (state.current.lastTick = time()));
       }
     },
-    poll: () => ui.view === "session" && steps[step()?.id]?.tick?.(),
   };
 }

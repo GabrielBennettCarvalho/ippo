@@ -1,6 +1,10 @@
 // One part of a lesson, on the grammar screen and in a session.
 import { LESSONS } from "../../data/guide/index.js";
 import { readingAt } from "../app/grammar.js";
+import { hasTest } from "../core/progress.js";
+import { todaysRun } from "../app/today.js";
+import { dateKey } from "../core/session.js";
+import { hasOpen } from "../core/today.js";
 import { button, outsideLink } from "./components.js";
 import { esc } from "./html.js";
 
@@ -9,6 +13,8 @@ export function reader(store) {
   const { lesson, part } = readingAt(store);
   const { chapter, title, parts } = LESSONS[lesson];
   const inSession = ui.view === "session";
+  // This is the part today's plan asks for. A lesson's last part goes on to the test instead.
+  const onList = !inSession && part + 1 < parts && lesson === state.grammarIndex && part === state.grammarPart && hasOpen(todaysRun(store, dateKey(new Date())), "read");
   const data = ui.lessons[lesson];
   const head = `
     <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong></p>
@@ -34,7 +40,8 @@ export function reader(store) {
       <div class="reader-text">
       <div class="guide">${now.html}</div>
       <div class="row">
-        <button class="btn primary" data-action="read-next">${last ? "Finish lesson" : "Next part"}</button>
+        ${onList ? button("read-done", "Done, back to the plan") : ""}
+        ${button("read-next", last ? (hasTest(LESSONS[lesson]) ? "Take the test" : "Finish lesson") : "Next part", onList ? "ghost" : "primary")}
         ${inSession ? button("read-stop", "Stop here for today", "ghost") : ""}
         ${part > 0 ? `<button class="link" data-action="read-back">Previous part</button>` : ""}
       </div>

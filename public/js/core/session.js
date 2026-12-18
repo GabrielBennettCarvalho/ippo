@@ -1,11 +1,12 @@
 // A study session: what it's made of, its clock, and what finishing it earns.
+import { withoutOldCheck } from "./check.js";
 import { cleared, episodes, levelFor, totalExp } from "./progress.js";
 
 // Minutes are a guide, not a rule; each one finished is 1 EXP.
 export const RECIPES = {
   10: { name: "Busy day", jp: "忙しい日", steps: [["anki", 10]] },
   30: { name: "Normal day", jp: "普通の日", steps: [["anki", 15], ["grammar", 10], ["speak", 5]] },
-  60: { name: "Good day", jp: "いい日", steps: [["anki", 20], ["grammar", 10], ["speak", 5], ["immerse", 25]] },
+  60: { name: "Good day", jp: "いい日", steps: [["anki", 25], ["grammar", 25], ["speak", 10]] },
 };
 export const LENGTHS = Object.keys(RECIPES).map(Number);
 
@@ -14,8 +15,6 @@ export const STEPS = {
   grammar: { title: "Grammar", jp: "文法" },
   kana: { title: "Kana", jp: "かな" },
   speak: { title: "Speak", jp: "話す" },
-  // Time for something you like shouldn't have a clock on it.
-  immerse: { title: "Enjoy something", jp: "楽しむ", untimed: true },
 };
 
 /** The day a moment belongs to, as it's saved: "2026-12-18". */
@@ -42,7 +41,7 @@ export const elapsed = (step, now) => step.elapsed + (step.runningSince ? (now -
 export const isOver = (step, now) => elapsed(step, now) >= step.minutes * 60;
 
 export function startClock(step, now) {
-  if (step && !STEPS[step.id].untimed && !step.runningSince) step.runningSince = now;
+  if (step && !step.runningSince) step.runningSince = now;
 }
 
 export function stopClock(step, now) {
@@ -55,6 +54,7 @@ export function stopClock(step, now) {
 export function restoreSession(session, today) {
   // One left open on an earlier day is dropped, not held against you.
   if (!session || session.date !== today) return null;
+  session.steps = session.steps.filter((step) => step.id in STEPS); // a kind of step that no longer exists
   for (const step of session.steps) {
     // Follow the current recipe if its timings changed since the session began.
     const planned = RECIPES[session.length].steps.find(([id]) => id === step.id);
@@ -62,7 +62,7 @@ export function restoreSession(session, today) {
     // A clock left running when the tab closed only counts up to the last time it ticked.
     stopClock(step, Math.max(step.runningSince, session.lastTick ?? step.runningSince));
   }
-  return session;
+  return withoutOldCheck(session);
 }
 
 /* ---------- finishing ---------- */
@@ -73,20 +73,26 @@ export const deservesStamp = (session) => session.steps.some((s) => s.status ===
 /** Closes the session in `state` and stamps its day. Returns what the finish screen tells about it. */
 export function stampSession(state, lessons) {
   const session = state.current;
-  const before = { exp: totalExp(state.days), chapter: state.chapter };
   const day = (state.days[session.date] ||= { sessions: [], notes: [] });
   const timed = Math.round(session.steps.reduce((sum, s) => sum + s.elapsed, 0) / 60);
   const exp = session.steps.reduce((sum, s) => sum + (s.status === "done" ? s.minutes : 0), 0);
   day.sessions.push({ length: session.length, timed, exp });
   state.current = null;
+  return tell(state, lessons, { exp, learned: session.learned ?? [], firstToday: day.sessions.length === 1 });
+}
+
+/** For the finish screen: what the EXP just added to the days did to level and chapter. */
+export function tell(state, lessons, { exp, learned, firstToday }) {
+  const total = totalExp(state.days);
+  const { chapter } = state;
   state.chapter = cleared(state, lessons);
   return {
     exp,
-    from: levelFor(before.exp),
-    to: levelFor(before.exp + exp),
-    clearedChapter: state.chapter > before.chapter ? state.chapter - 1 : null,
-    firstToday: day.sessions.length === 1,
+    from: levelFor(total - exp),
+    to: levelFor(total),
+    clearedChapter: state.chapter > chapter ? state.chapter - 1 : null,
+    firstToday,
     episode: episodes(state.days),
-    learned: session.learned ?? [],
+    learned,
   };
 }

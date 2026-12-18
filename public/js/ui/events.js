@@ -4,7 +4,7 @@ import { themeOf } from "./theme.js";
 
 const WIDE = matchMedia("(min-width: 981px)"); // the lesson list has its own column
 
-export function installEvents({ store, session, grammar, anki, words, settings, navigation, renderer }) {
+export function installEvents({ store, session, today, grammar, speaking, anki, words, settings, navigation, renderer }) {
   const { state, ui, record } = store;
   record(() => (ui.lessonsOpen = WIDE.matches));
 
@@ -17,6 +17,9 @@ export function installEvents({ store, session, grammar, anki, words, settings, 
       if (state.current && !confirm("Replace your unfinished session with a new one?")) return;
       session.start(Number(el.dataset.length));
     },
+    tick: (el) => today.tick(Number(el.dataset.i)),
+    swap: () => today.swap(),
+    "to-list": () => navigation.go("home"),
     resume: () => navigation.go("session"),
     discard: () => confirm("Discard your unfinished session?") && session.drop(),
     quit() {
@@ -30,9 +33,9 @@ export function installEvents({ store, session, grammar, anki, words, settings, 
 
     "open-anki": () => anki.openReviews(),
     "retry-anki": () => anki.refresh({ connect: true }),
-    "more-words": () => anki.loadWords(),
 
     "read-next": () => grammar.turnPage(1),
+    "read-done": () => grammar.finishPart(),
     "read-back": () => grammar.turnPage(-1),
     "read-stop": () => grammar.stopReading(),
     "read-retry": () => grammar.retry(),
@@ -41,11 +44,29 @@ export function installEvents({ store, session, grammar, anki, words, settings, 
       if (!WIDE.matches) record(() => (ui.lessonsOpen = false));
       grammar.openLesson(Number(el.dataset.i));
     },
+    speak() {
+      speaking.start();
+      if (ui.view !== "session") navigation.go("speak");
+    },
+    listen: () => speaking.listen(),
+    understand: (el) => speaking.understand(Number(el.dataset.i)),
+    "show-sentence": () => speaking.show(),
+    "next-sentence": () => speaking.next(),
+    ask: (el) => grammar.ask(Number(el.dataset.i)),
     reveal: () => grammar.reveal(),
-    "got-it": () => grammar.answer(true),
-    "not-yet": () => grammar.answer(false),
+    "got-it": () => grammar.next(true),
+    "not-yet": () => grammar.next(false),
+    choose: (el) => grammar.choose(Number(el.dataset.i)),
+    "next-question": () => grammar.next(),
+    "leave-check": () => grammar.leaveCheck(),
+    "next-lesson": () => grammar.leaveCheck("guide"),
+    again: () => grammar.again(),
 
-    keep: (el) => words.toggle(ui.results[Number(el.dataset.i)]),
+    keep(el) {
+      words.toggle(ui.results[Number(el.dataset.i)]);
+      renderer.drawResults();
+      if (ui.view !== "words") document.getElementById("search").focus(); // the results under the box only show while you're in it
+    },
     forget: (el) => words.toggle({ word: el.dataset.word, reading: el.dataset.reading }),
   };
 
@@ -74,6 +95,13 @@ export function installEvents({ store, session, grammar, anki, words, settings, 
     words.search(e.target.value);
     renderer.drawResults();
   });
+
+  document.addEventListener("focusin", (e) => e.target.id === "search" && words.open());
+  document.addEventListener("keydown", (e) => {
+    if (e.target.id === "search" && e.key === "Enter" && !e.isComposing && ui.view !== "words") navigation.go("words");
+  });
+
+  for (const sign of ["pointermove", "pointerdown", "keydown", "scroll"]) addEventListener(sign, today.notice, { passive: true });
 
   // Opening and closing the lesson list. "toggle" doesn't bubble, so catch it on the way down.
   // No redraw: a new list would fire the event again.

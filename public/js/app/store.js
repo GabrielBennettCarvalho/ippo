@@ -1,5 +1,6 @@
 // The app's state, and the only way to change it.
 import { dateKey, restoreSession } from "../core/session.js";
+import { restoreRun } from "../core/today.js";
 
 export const DEFAULTS = {
   settings: {
@@ -13,12 +14,13 @@ export const DEFAULTS = {
   grammarIndex: 0, // lessons finished, so also the lesson you're on
   grammarPart: 0, // bookmark inside that lesson
   checks: {}, // lesson number → the days its questions went well
-  known: 0, // cards studied in the deck, as of the last time Anki was open
+  known: 0, // cards you know well in the deck, as of the last time Anki was open
   chapter: 0, // roadmap chapters cleared so far; never goes back down
   saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
   lookedUp: false,
   days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
   current: null, // the session in progress
+  today: null, // today's list and its clock, once you've done something (see core/today.js)
 };
 
 /** A saved state, however old, with everything the app expects. */
@@ -33,6 +35,7 @@ function complete(saved, today) {
       targets: { ...defaults.settings.targets, ...saved.settings?.targets },
     },
     current: restoreSession(saved.current, today),
+    today: restoreRun(saved.today, today),
   };
 }
 
@@ -46,13 +49,14 @@ export function createStore(storage, now) {
   const ui = {
     view: state.current ? "session" : "home",
     scroll: null, // what the next drawing should scroll back up to: "top", "reader" or "quiz"
-    anki: { status: "checking", decks: [], due: null, reviewed: null, words: null },
+    anki: { status: "checking", decks: [], due: null, reviewed: null },
+    speaking: null, // the sentences being said: { cards, at, shown }; cards is null while they load, or { done }
     lessons: {}, // lesson number → its text, or "failed"
     guide: null, // the place you're reading at outside a session
     lessonsOpen: true,
     section: null, // the lesson list's open section; null follows the lesson on screen
     query: "",
-    results: [],
+    results: [], // null while the dictionary is loading
     last: null, // what the finish screen tells about the last session
   };
 

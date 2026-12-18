@@ -11,6 +11,7 @@ function wordRow(w, button, settings) {
 /** Also drawn on its own while you type. */
 export function resultsList({ state, ui }) {
   if (!ui.query.trim()) return "";
+  if (!ui.results) return `<p class="muted">…</p>`;
   if (!ui.results.length) return `<p class="muted">Nothing found for “${esc(ui.query)}”.</p>`;
   return `<ul class="word-list">${ui.results
     .map((w, i) => wordRow(w, `<button class="btn ghost sm" data-action="keep" data-i="${i}">${isSaved(state.saved, w) ? "Remove" : "Save"}</button>`, state.settings))

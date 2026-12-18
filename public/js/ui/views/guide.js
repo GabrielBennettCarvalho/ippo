@@ -4,7 +4,8 @@ import { learnedCount, statusOf } from "../../core/progress.js";
 import { esc } from "../html.js";
 import { reader } from "../reader.js";
 
-const MARKS = { learned: ["済", "learned"], read: ["✓", "read"], new: ["", ""] };
+// △ is how a half-right answer is marked in Japan.
+const MARKS = { learned: ["済", "learned"], passed: ["✓", "test passed once"], read: ["△", "read, test still to pass"], new: ["", ""] };
 
 function lessonList(store) {
   const { state, ui } = store;

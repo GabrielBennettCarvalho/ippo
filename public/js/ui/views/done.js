@@ -34,6 +34,6 @@ export function doneView(store) {
         <span class="cap">+${l.exp} EXP</span>
       </div>
       <button class="btn primary" data-action="nav" data-to="home">Home</button>
-      <span class="tsuzuku" ${gloss("", "to be continued")}>つづく</span>
+      <button class="tsuzuku" data-action="nav" data-to="home" ${gloss("", "to be continued")}>つづく</button>
     </section>`;
 }

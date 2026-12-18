@@ -9,15 +9,13 @@ test("kana mode swaps grammar for kana", () => {
   assert.deepEqual(stepsOf(30, true).map(([id]) => id), ["anki", "kana", "speak"]);
 });
 
-test("the clock counts only while it runs, and never on an untimed step", () => {
-  const [anki, , , immerse] = newSession(60, DAY, false).steps;
+test("the clock counts only while it runs", () => {
+  const [anki] = newSession(60, DAY, false).steps;
   startClock(anki, 1000);
   stopClock(anki, 31_000);
   assert.equal(elapsed(anki, 99_000), 30);
   startClock(anki, 100_000);
-  assert.equal(isOver(anki, 100_000 + (20 * 60 - 30) * 1000), true);
-  startClock(immerse, 1000);
-  assert.equal(immerse.runningSince, null);
+  assert.equal(isOver(anki, 100_000 + (25 * 60 - 30) * 1000), true);
 });
 
 test("a session continues the same day, without the time the tab was closed", () => {
@@ -28,6 +26,12 @@ test("a session continues the same day, without the time the tab was closed", ()
   const restored = restoreSession(session, DAY);
   assert.deepEqual([restored.steps[0].elapsed, restored.steps[0].runningSince, restored.steps[1].minutes], [10, null, 10]);
   assert.equal(restoreSession(newSession(30, DAY, false), "2026-12-19"), null);
+});
+
+test("a session from before loses a kind of step that's gone, and nothing else", () => {
+  const session = newSession(60, DAY, false);
+  session.steps.push({ id: "immerse", minutes: 25, status: "todo", elapsed: 0, runningSince: null });
+  assert.deepEqual(restoreSession(session, DAY).steps.map((s) => s.id), ["anki", "grammar", "speak"]);
 });
 
 test("finished steps earn their minutes, skipped ones don't", () => {

@@ -25,21 +25,24 @@ public/
   js/
     main.js       creates the pieces, hands them to each other, starts the timers. No logic.
     core/         the rules: what ippo knows, without a browser
+      today.js    today's plan: what's on the list, its clock, when it earns the stamp
       session.js  recipes, steps, the step clock, what a session earns
       progress.js levels, chapters, when a lesson counts as learned
       reading.js  the bookmark in the guide
-      check.js    the questions after a lesson
+      check.js    the test after a lesson
+      choices.js  multiple choice
       words.js    the saved-word list
       random.js   shuffle
       japanese/   text.js · romaji.js · dates.js · conjugation.js · dictionary.js
     app/          what the user can do: changes state, calls the outside world
       store.js    state, defaults, loading older saves, update/subscribe
-      session.js · grammar.js · anki.js · words.js · settings.js · navigation.js
+      today.js · session.js · grammar.js · speaking.js · anki.js · words.js · settings.js · navigation.js
     io/           the outside world, one file per thing
-      storage.js (localStorage) · anki.js (AnkiConnect) · data.js (lesson and dictionary files)
+      storage.js (localStorage) · anki.js (AnkiConnect) · data.js (lesson and dictionary files) · sound.js
     ui/           HTML and browser events
       render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js
-      header.js · reader.js (one part of a lesson) · steps.js (the steps of a session)
+      header.js · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
+      speaking.js (one sentence to say) · today.js (today's list) · calendar.js
       views/      one file per screen
 test/             mirrors public/js/
 tools/            build_guide.py, build_dict.py
@@ -76,11 +79,15 @@ Reuse these before inventing another way.
 - **Saving without drawing.** `record(fn)` changes and saves but doesn't notify. Only where a redraw would
   replace what someone is touching: the ticking clock, the lookup popup, the search box (it would interrupt
   typing Japanese) and the opening and closing of the lesson list.
+- **A kind of thing on today's list is one entry per layer too:** how it's picked in `KINDS` in `core/today.js`,
+  its wording and buttons in `ITEMS` in `ui/today.js`. Whatever gets it done calls `today.did(id)`;
+  nothing has to be started first.
+- **Typing Japanese.** The search box is on every screen, so drawing waits while a word is being composed.
 - **Scrolling.** `app/` says what's new by setting `ui.scroll`; `ui/render.js` scrolls there after drawing,
   and only ever up.
 - **Tables instead of `if` chains.** Screens, actions, settings fields and step kinds are each an object
   keyed by id. Adding one means adding an entry, not another branch.
-- **A step is one entry per layer:** its title and timing in `core/session.js`, its `enter`/`leave`/`tick` in
+- **A step is one entry per layer:** its title and timing in `core/session.js`, its `enter`/`leave` in
   `app/session.js`, its body in `STEP_BODIES` in `ui/steps.js`. Never test `step.id === "…"` anywhere else.
 - **Adapters.** Each file in `io/` turns an outside format into ippo's own. AnkiConnect names such as
   `review_count` stay inside `io/anki.js`.

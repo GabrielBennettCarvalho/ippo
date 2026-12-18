@@ -1,7 +1,8 @@
 import { LESSONS } from "../../../data/guide/index.js";
 import { CHAPTERS, cleared, standing } from "../../core/progress.js";
-import { chapterName, goalRows } from "../components.js";
+import { chapterName, goalRows, stone } from "../components.js";
 import { gloss } from "../gloss.js";
+import { speakingIn } from "../speaking.js";
 
 export function roadmapView({ state }) {
   const done = cleared(state, LESSONS);
@@ -12,9 +13,10 @@ export function roadmapView({ state }) {
         const where = i < done ? "past" : i === done ? "now" : "ahead";
         return `
         <li class="${where}">
-          <span class="stone">${where === "past" ? "済" : "一二三四五"[i]}</span>
+          ${stone(i, where)}
           <div>
             <h2>${chapterName(c)} <small>${c.name}</small></h2>
+            <p>${c.aim}<br>Speaking: ${speakingIn(c)}</p>
             ${where === "past" ? "" : goalRows(i, standing(state, LESSONS))}
           </div>
         </li>`;

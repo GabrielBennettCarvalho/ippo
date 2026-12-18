@@ -6,93 +6,113 @@
   letter-spacing: -.005em; text-wrap: balance;
 }
 .h1-jp { font-size: .45em; font-weight: 400; color: var(--ink-3); margin-left: 6px; letter-spacing: .05em; }
-.hello .sub { margin: 8px 0 0; color: var(--ink-2); }
+/* ---------- home ---------- */
+.home {
+  display: grid; align-items: start; gap: 52px clamp(28px, 4.5vw, 72px); padding-top: 26px;
+  grid-template: "do tate cal" auto "road road ." auto / minmax(0, 1fr) auto clamp(320px, 25vw, 390px);
+}
+.home h2 { margin: 0; font: 600 20px/1.4 var(--serif); }
+.home ol { list-style: none; margin: 0; padding: 0; }
+.do { grid-area: do; max-width: 720px; }
+.episode { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0 0 24px; font: 600 clamp(34px, 3.2vw, 46px)/1.2 var(--serif); }
+.episode small { font: 400 19px/1.4 var(--jp); color: var(--ink-2); }
 /* Vertical text, like a manga side caption. */
 .tate {
-  position: absolute; right: 0; top: 30px;
-  writing-mode: vertical-rl; font: 500 15px/1 var(--serif); letter-spacing: .45em;
-  color: var(--ink-3);
+  grid-area: tate; margin-top: 4px; display: flex; align-items: center; gap: 14px;
+  writing-mode: vertical-rl; font: 500 17px/1 var(--serif); letter-spacing: .45em; color: var(--ink-2);
 }
-.tate::before { content: ""; display: block; width: 1px; height: 28px; margin: 0 auto 12px; background: var(--line); }
-
-/* ---------- home layout ---------- */
-.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 44px; align-items: start; }
-.col-side { display: grid; gap: 16px; }
+.tate::before { content: ""; width: 1px; height: 40px; background: var(--ink-2); }
 
 .resume {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 16px 18px; margin-bottom: 14px;
-  border: 1px solid var(--ink); border-radius: var(--r); background: var(--card);
-  box-shadow: 0 10px 30px -22px var(--shadow);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+  margin-bottom: 18px; padding: 10px 0; border-block: 1px solid var(--line);
 }
-.resume p { margin: 2px 0 0; }
+.resume p { margin: 0; }
 
-.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.choice {
+.just-do {
   position: relative; overflow: hidden;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  text-align: left; padding: 20px 18px 18px; cursor: pointer;
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
-  transition: border-color .15s, transform .15s, box-shadow .15s;
+  display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 2px 18px;
+  width: 100%; min-height: 108px; padding: 18px 30px; border: 0; border-radius: 16px;
+  background: var(--ink); color: var(--paper); text-align: left; font: 600 38px/1.2 var(--serif); cursor: pointer;
 }
+.just-do .jp { font-size: 20px; font-weight: 400; opacity: .8; }
 /* Speed lines on hover: a small nod to manga action panels. */
-.choice::after {
+.just-do::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: repeating-linear-gradient(115deg, transparent 0 14px, color-mix(in srgb, var(--shu) 9%, transparent) 14px 15px);
+  background: repeating-linear-gradient(115deg, transparent 0 14px, color-mix(in srgb, var(--shu) 55%, transparent) 14px 15px);
   -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000);
   mask-image: linear-gradient(90deg, transparent 40%, #000);
   transition: opacity .2s;
 }
-.choice:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: 0 10px 26px -18px var(--shadow); }
-.choice:hover::after { opacity: 1; }
-.choice .mins { font: 600 46px/1 var(--serif); letter-spacing: -.02em; }
-.choice .mins small { font: 500 14px var(--sans); color: var(--ink-2); margin-left: 4px; letter-spacing: 0; }
-.choice .name { font-weight: 650; margin-top: 8px; }
-.choice .name .jp { font-weight: 400; color: var(--ink-3); font-size: 13px; margin-left: 4px; }
-.choice .steps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
-.choice .steps i {
-  font-style: normal; font-size: 12px; color: var(--ink-2);
-  padding: 2px 8px; border-radius: 99px; background: var(--paper-2);
-}
-.choices.after .choice { opacity: .8; }
-.choices.after .choice:hover { opacity: 1; }
+.just-do:hover::after { opacity: 1; }
+.lengths { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; font-size: 15px; }
+.lengths .muted { margin-right: 4px; }
+.lengths .btn { font-weight: 400; }
 
-.strip {
-  margin-top: 16px; padding: 16px 18px;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
-  border: 1px solid var(--line); border-radius: var(--r); background: var(--paper-2);
-}
-.strip p { margin: 0; }
-.strip.warn { background: color-mix(in srgb, var(--shu) 7%, var(--card)); border-color: color-mix(in srgb, var(--shu) 25%, var(--line)); }
-.figures { display: flex; flex-wrap: wrap; gap: 14px 34px; }
-.figures div { display: flex; flex-direction: column; }
-.fig { font: 600 26px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
-.deck { font-size: 13px; color: var(--ink-3); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.just-do small { flex-basis: 100%; font: 400 16px/1.4 var(--sans); opacity: .8; }
 
-.next-up { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 18px 2px 0; padding: 0; font-size: 15px; background: none; border: 0; text-align: left; }
-button.next-up { cursor: pointer; }
-.lesson-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
-button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
-
-/* ---------- calendar ---------- */
-.cal { padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
-.cal-head { display: flex; align-items: baseline; justify-content: space-between; }
-.cal-head h2 { margin: 0; font: 600 20px var(--serif); }
-.cal-head h2 .jp { font-size: 13px; color: var(--ink-3); font-weight: 400; margin-left: 4px; }
-.cal-head p { margin: 0; color: var(--ink-2); font-size: 13px; }
-.dow, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.dow { margin: 14px 0 6px; font-size: 11px; color: var(--ink-3); text-align: center; letter-spacing: .06em; }
-.cell {
-  height: 36px; display: grid; place-items: center;
-  border-radius: 8px; font-size: 12px; color: var(--ink-3);
-  background: var(--paper-2); border: 1px solid transparent;
+.plan { margin-top: 26px; }
+.plan header { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; margin-bottom: 8px; }
+.plan [data-run] { font: 600 18px/1.4 var(--serif); color: var(--ink-2); }
+.plan li { display: flex; align-items: center; gap: 8px 16px; min-height: 58px; padding: 8px 0; border-top: 1px solid var(--line); }
+.plan ol:last-child li:last-child { border-bottom: 1px solid var(--line); }
+.plan .what { flex: 1; min-width: 0; }
+.plan .what p { margin: 0; line-height: 1.35; }
+.plan small { display: block; font-size: 14px; color: var(--ink-2); }
+.plan small:empty { display: none; }
+.plan .done { color: var(--ink-2); }
+.plan h3 { margin: 0; padding: 16px 0 8px; border-top: 1px solid var(--line); font: 600 17px/1.4 var(--serif); }
+.tick {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px;
+  border: 2px solid var(--line); border-radius: 50%; color: var(--shu); font-size: 19px; font-weight: 600; line-height: 1;
 }
-.cell.blank { background: none; }
-.cell.today { border-color: var(--ink); color: var(--ink); }
-.cell b { font: 600 15px/1 var(--serif); color: #fff; }
-.cell.l1 { background: color-mix(in srgb, var(--shu) 45%, var(--card)); }
-.cell.l2 { background: color-mix(in srgb, var(--shu) 72%, var(--card)); }
-.cell.l3 { background: var(--shu); }
+.done > .tick { border-color: var(--shu); transform: rotate(-8deg); }
+
+.small-road { grid-area: road; max-width: 900px; min-width: 0; }
+.small-road header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 15px; }
+.small-road header .link { margin-left: auto; }
+.small-road ol { display: flex; flex-wrap: wrap; row-gap: 18px; margin-top: 14px; }
+.small-road li { flex: 1 1 112px; min-width: 0; position: relative; font-size: 14px; line-height: 1.4; }
+.small-road .now { flex-grow: 2; }
+.small-road li:not(:last-child)::before { content: ""; position: absolute; left: 38px; right: 0; top: 18px; border-top: 2px dashed var(--ink-3); }
+.small-road .past:not(:last-child)::before { border-top: 2px solid var(--shu); }
+.small-road .stone { width: 38px; height: 38px; border-radius: 50%; font-size: 19px; }
+.small-road p { margin: 8px 10px 0 0; }
+.small-road p .jp { display: block; font-weight: 600; font-size: 17px; }
+.small-road small { display: block; margin: 2px 10px 0 0; font-size: 14px; color: var(--ink-2); }
+.small-road .ahead { margin: 0; color: var(--ink-2); }
+
+/* ---------- calendar: paper, pinned to the wall ---------- */
+.cal { grid-area: cal; position: relative; width: 100%; max-width: 390px; border-top: 12px solid var(--shu); border-radius: 4px 4px 0 0; }
+.cal::before { /* the pin */
+  content: ""; position: absolute; z-index: 1; left: 50%; top: -17px; width: 16px; height: 16px; margin-left: -8px;
+  border-radius: 50%; background: var(--ink); box-shadow: 0 3px 4px var(--shadow);
+}
+.torn { display: block; width: 100%; height: 6px; background: var(--field); fill: var(--edge); }
+.sheet {
+  padding: 8px 18px 16px; border-radius: 0 0 4px 4px; background: var(--field);
+  box-shadow: 0 3px 0 var(--paper), 0 4px 0 var(--edge), 0 16px 22px -16px var(--shadow); /* next month's sheet, then the wall */
+}
+.cal header { display: flex; align-items: center; gap: 14px; }
+.month-no { font: 600 48px/1.15 var(--serif); }
+.home .cal h2 { font-size: 17px; line-height: 1.3; }
+.cal h2 span { display: block; font: 600 16px/1.3 var(--jp); color: var(--shu); }
+.cal header p { margin: 0 0 0 auto; text-align: right; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.dow { margin-top: 4px; border-bottom: 2px solid var(--ink); font: 600 15px/1.3 var(--jp); }
+.dow span { padding: 4px 0; }
+.grid > span { position: relative; display: grid; place-items: center; height: 42px; border-bottom: 1px solid var(--line); font: 600 17px/1 var(--serif); }
+:is(.dow, .grid) > :nth-child(7n) { color: var(--shu); }
+:is(.dow, .grid) > :nth-child(7n - 1) { color: var(--ao); }
+.grid b {
+  display: grid; place-items: center; width: 26px; height: 26px;
+  border: 2px solid var(--shu); border-radius: 50%; color: var(--shu); font-size: 15px; font-weight: 600; transform: rotate(-8deg);
+}
+.grid > :nth-child(3n) b { transform: rotate(7deg); }
+.grid > :nth-child(5n) b { transform: rotate(-14deg); }
+.grid .l2 b { width: 31px; height: 31px; font-size: 18px; }
+.grid .l3 b { width: 37px; height: 37px; font-size: 22px; }
+.circled { position: absolute; left: 50%; top: 50%; width: 46px; height: 38px; margin: -20px 0 0 -23px; pointer-events: none; fill: none; stroke: var(--shu); stroke-width: 2.4; stroke-linecap: round; }
 
 /* ---------- session ---------- */
 .steps-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -122,13 +142,6 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .lesson span { display: block; font-size: 13px; }
 .lesson strong { display: block; font: 600 22px/1.3 var(--serif); margin-top: 2px; }
 
-/* Words to build sentences with, as three manga panels. */
-.words { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.words li { padding: 14px 14px 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--field); overflow-wrap: anywhere; }
-.words span { display: block; font-size: 24px; line-height: 1.35; }
-.words small { display: block; font-size: 13px; color: var(--ink-2); }
-.words .romaji { font-size: 13px; }
-
 .session-foot { display: flex; justify-content: center; gap: 24px; margin-top: 26px; }
 .session-foot .link { font-size: 13px; }
 
@@ -154,11 +167,12 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
   to { transform: scale(1) rotate(-7deg); opacity: .92; }
 }
 .tsuzuku {
-  position: absolute; right: 0; bottom: 10px;
+  position: absolute; right: 0; bottom: 0; padding: 10px 0; border: 0; background: none; cursor: pointer;
   font: 600 22px/1 var(--serif); letter-spacing: .2em; color: var(--ink-2);
   animation: fadein .6s .5s both;
 }
 .tsuzuku::after { content: " →"; letter-spacing: 0; color: var(--shu); }
+.tsuzuku:hover { color: var(--ink); }
 @keyframes fadein { from { opacity: 0; transform: translateX(-8px); } }
 
 /* Focus lines, the manga way of saying "look at this". Level-ups and cleared chapters only. */
@@ -180,8 +194,7 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 }
 @keyframes slam { from { transform: skewX(-8deg) scale(2); opacity: 0; } }
 
-/* ---------- level, chapters, roadmap ---------- */
-.status { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+/* ---------- level, roadmap ---------- */
 .lv-done { max-width: 340px; margin: 22px auto 0; }
 .lv-done .progress span { animation: fill .9s .7s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes fill { from { width: var(--from); } }
@@ -194,16 +207,16 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px;
   border: 2px solid var(--line); color: var(--ink-2); font: 600 21px/1 var(--serif);
 }
-.road .now .stone { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.road .past .stone { border-color: var(--shu); color: var(--shu); transform: rotate(-6deg); }
+.now > .stone { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.past > .stone { border-color: var(--shu); color: var(--shu); transform: rotate(-6deg); }
 .road h2 { margin: 9px 0 0; font: 600 22px/1.3 var(--serif); }
 .road h2 .jp { font-family: var(--serif); }
 .road h2 small { font: 400 15px var(--sans); color: var(--ink-2); margin-left: 6px; }
 .road .ahead h2 { color: var(--ink-2); }
+.road > li > div > p { margin: 4px 0 0; color: var(--ink-2); }
 
 /* ---------- grammar reader ---------- */
 .step-grammar .step-body { padding: 2px 28px 24px; }
-.enjoy { font-size: 17px; }
 /* Lessons sit at the window's edge and the text in the middle of what's left. */
 .guide-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 30px; }
 .reader-head, .reader-text { width: 100%; max-width: 740px; margin: 0 auto; }
@@ -248,6 +261,30 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 .guide th, .guide td { padding: 7px 11px; border: 1px solid var(--line); text-align: left; }
 .guide th { font-weight: 600; background: var(--paper-2); }
 
+/* ---------- multiple choice ---------- */
+.options { display: grid; gap: 10px; margin: 14px 0; max-width: 560px; }
+.option {
+  min-height: 50px; padding: 10px 18px; border: 1.5px solid var(--line); border-radius: 12px;
+  background: var(--field); text-align: left; font: 400 18px/1.45 var(--jp); cursor: pointer;
+}
+.option:not(:disabled):hover { border-color: var(--ink); }
+.option:disabled { color: var(--ink-2); cursor: default; }
+.option.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--field)); color: var(--ink); }
+.option.wrong { border-color: var(--shu); color: var(--ink); text-decoration: line-through; }
+.quiz .option mark { color: inherit; } /* the highlight would be a hint */
+.big-kana { margin: 10px 0; font-size: 72px; line-height: 1.2; }
+
+/* ---------- saying sentences ---------- */
+.saying { max-width: 640px; }
+.saying > * { margin: 0 0 12px; }
+.saying .tag { margin: 0 6px 0 0; }
+.say { font-size: 30px; line-height: 1.5; }
+.say mark { background: none; color: var(--shu); }
+.say-kana { font-size: 18px; color: var(--ink-2); }
+.say-meaning { font-size: 18px; }
+.say-word { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; color: var(--ink-2); }
+.say-word b { font-size: 24px; font-weight: 600; color: var(--ink); }
+
 /* ---------- grammar check ---------- */
 .quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
 .quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
@@ -291,20 +328,19 @@ button.next-up:hover .lesson-link { text-decoration-color: currentColor; }
 
 /* ---------- smaller screens ---------- */
 @media (max-width: 980px) {
-  .home-grid { grid-template-columns: 1fr; gap: 0; }
-  .col-side { margin-top: 32px; }
   .guide-grid { grid-template-columns: minmax(0, 700px); gap: 26px; }
   .lessons { position: static; }
   .lessons > div { max-height: 50vh; }
 }
+@media (max-width: 860px) {
+  .home { gap: 40px; grid-template: "do" auto "cal" auto "road" auto / minmax(0, 1fr); }
+  .tate { display: none; }
+}
 @media (max-width: 640px) {
   #app { padding: 0 18px 60px; }
-  .choices { grid-template-columns: 1fr; }
   .step-body { padding-left: 18px; }
   .step-grammar .step-body { padding: 2px 18px 20px; }
-  .words { grid-template-columns: 1fr; }
-  .top nav { flex-wrap: wrap; gap: 8px 14px; }
-  .tate { display: none; }
+  .top nav { flex-wrap: wrap; gap: 8px 14px; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

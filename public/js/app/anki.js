@@ -14,7 +14,7 @@ export function createAnki({ state, ui, update }, cards) {
     const { deck } = state.settings;
     if (!deck) return;
     try {
-      const known = await cards.studiedCards(deck);
+      const known = await cards.knownCards(deck);
       update(() => (state.known = known));
     } catch {}
   }
@@ -35,23 +35,16 @@ export function createAnki({ state, ui, update }, cards) {
       const reviewed = await cards.reviewedToday();
       const due = deck ? await cards.deckDue(deck) : null;
       if (connecting) await countKnown();
-      update(() => Object.assign(ui.anki, { status: "ok", reviewed, due }));
+      const news = { status: "ok", reviewed, due };
+      const same = Object.keys(news).every((k) => JSON.stringify(ui.anki[k]) === JSON.stringify(news[k]));
+      if (!same) update(() => Object.assign(ui.anki, news)); // asked every few seconds, so only draw news
     } catch {
       update(() => (ui.anki.status = "offline"));
     }
   }
 
-  async function loadWords() {
-    update(() => (ui.anki.words = "loading"));
-    if (ui.anki.status !== "ok") await refresh(); // Anki may have been opened since
-    const { deck } = state.settings;
-    const words = deck ? await cards.wordsToUse(deck).catch(() => []) : [];
-    update(() => (ui.anki.words = words));
-  }
-
   return {
     refresh,
-    loadWords,
     countKnown: () => ui.anki.status === "ok" && countKnown(),
     openReviews: () => cards.openReviews(state.settings.deck).catch(() => {}),
     async chooseDeck(deck) {

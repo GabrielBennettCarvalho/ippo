@@ -5,6 +5,8 @@ import { goalsOf } from "../core/progress.js";
 
 export const button = (action, label, look = "primary") => `<button class="btn ${look}" data-action="${action}">${label}</button>`;
 
+export const textButton = (action, label) => `<button class="link" data-action="${action}">${label}</button>`;
+
 export const progressBar = (percent, look = "") => `<div class="progress ${look}"><span style="width:${percent}%"></span></div>`;
 
 export const outsideLink = (url, text, look = "") =>
@@ -16,6 +18,9 @@ export const datePart = (p) => `<span ${gloss(p.reading, p.meaning, p.word)}>${p
 export const episodeTag = (n, extra = "") => `<span class="ep" ${gloss(`だい${n}わ`, `episode ${n}`, `第${n}話`)}>第${n}話${extra}</span>`;
 
 export const chapterName = (c) => `<span class="jp" ${gloss(c.reading, c.name)}>${c.jp}</span>`;
+
+/** A chapter on the road: its number, or a stamp once it's behind you. where: "past", "now" or "ahead". */
+export const stone = (i, where) => `<span class="stone">${where === "past" ? "済" : "一二三四五"[i]}</span>`;
 
 export const goalRows = (chapter, have) =>
   `<ul class="goals">${goalsOf(chapter, have)

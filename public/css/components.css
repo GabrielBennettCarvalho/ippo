@@ -1,12 +1,12 @@
 /* ---------- header ---------- */
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 22px 0 8px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; max-width: 1640px; margin: 0 auto; padding: 18px 0 8px; }
 .brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; cursor: pointer; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
   background: var(--shu); color: #fff; font: 600 18px/1 var(--serif);
 }
 .brand-word { font: 600 20px/1 var(--serif); letter-spacing: .03em; }
-.top nav { display: flex; align-items: center; gap: 16px; }
+.top nav { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .anki-dot { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
 .anki-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .anki-dot.ok i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
@@ -16,6 +16,23 @@
   background: none; border: 1px solid transparent; color: var(--ink-2); cursor: pointer;
 }
 .icon:hover { border-color: var(--line); color: var(--ink); }
+
+/* The dictionary box. Its results show while you're in it. */
+.find { position: relative; flex: 0 1 280px; min-width: 200px; }
+.find input {
+  width: 100%; min-height: 40px; padding: 4px 16px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--field); color: var(--ink); font: 400 15px/1.4 var(--jp);
+}
+.find input::placeholder { color: var(--ink-2); opacity: 1; }
+.found { display: none; position: absolute; z-index: 5; left: 0; top: 46px; width: min(400px, calc(100vw - 36px)); padding: 6px 16px 12px; border: 1px solid var(--ink); border-radius: 12px; background: var(--field); }
+.find:focus-within .found:has(#results:not(:empty)) { display: block; }
+.found li:nth-child(n + 6) { display: none; }
+.found .word-list { margin-bottom: 10px; }
+.found .word-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.run-chip { padding: 6px 16px; border: 1px solid var(--ink); border-radius: 999px; background: none; font: 600 16px/1.3 var(--serif); cursor: pointer; }
+[data-run] { font-variant-numeric: tabular-nums; }
+[data-run].paused { opacity: .7; }
+[data-run].paused::after { content: " paused"; font: 400 13px var(--sans); }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -87,9 +104,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .lv-n { font: 600 15px/1 var(--serif); white-space: nowrap; }
 .lv-n b { font-size: 24px; }
 .progress.exp span { background: var(--shu); }
-.chapter-name { margin: 16px 0 0; }
-.chapter-name .jp { font-weight: 650; }
-.chapter-name .no { color: var(--shu); font: 600 14px/1 var(--serif); margin-right: 2px; }
 .goals { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 10px; }
 .goals li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 13px; color: var(--ink-2); }
 .goals .n { font-variant-numeric: tabular-nums; }

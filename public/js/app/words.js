@@ -8,15 +8,17 @@ export function createWords({ state, ui, update, record }, loadDictionary) {
 
   function find(query) {
     ui.query = query;
-    ui.results = dictionary ? search(dictionary, query) : [];
+    ui.results = dictionary ? search(dictionary, query) : null;
   }
 
   return {
     loadDictionary,
     async open() {
+      if (dictionary) return;
       dictionary = await loadDictionary().catch(() => null);
       update(() => find(ui.query));
     },
+    clear: () => update(() => find("")),
     /** Doesn't redraw: replacing the search box would interrupt typing Japanese. */
     search: (query) => record(() => find(query)),
     /** Elsewhere than on the word list, a redraw would replace the text a popup points at. */

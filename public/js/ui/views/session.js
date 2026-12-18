@@ -6,7 +6,6 @@ import { STEP_BODIES } from "../steps.js";
 import { homeView } from "./home.js";
 
 function timerRow(step) {
-  if (STEPS[step.id].untimed) return "";
   const over = isOver(step, Date.now());
   return `
     <div class="timer ${over ? "over" : ""}">
@@ -37,7 +36,7 @@ export function sessionView(store) {
             <div class="step-head">
               <span class="num">${step.status === "done" ? "✓" : step.status === "skipped" ? "–" : i + 1}</span>
               <span class="t">${esc(info.title)}</span>
-              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `<span class="m">${info.untimed ? "no timer" : `${step.minutes} min`}</span>`}
+              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `<span class="m">${step.minutes} min</span>`}
             </div>
             ${isActive ? `<div class="step-body">${timerRow(step)}${STEP_BODIES[step.id](store)}</div>` : ""}
           </li>`;

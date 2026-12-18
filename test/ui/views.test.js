@@ -3,12 +3,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStore } from "../../public/js/app/store.js";
 import { dateKey, newSession, STEPS } from "../../public/js/core/session.js";
+import { CHAPTERS } from "../../public/js/core/progress.js";
+import { newRun } from "../../public/js/core/today.js";
+import { LESSONS } from "../../public/data/guide/index.js";
+import { checkView } from "../../public/js/ui/views/check.js";
 import { doneView } from "../../public/js/ui/views/done.js";
 import { guideView } from "../../public/js/ui/views/guide.js";
 import { homeView } from "../../public/js/ui/views/home.js";
 import { roadmapView } from "../../public/js/ui/views/roadmap.js";
 import { sessionView } from "../../public/js/ui/views/session.js";
 import { settingsView } from "../../public/js/ui/views/settings.js";
+import { speakView } from "../../public/js/ui/views/speak.js";
 import { wordsView } from "../../public/js/ui/views/words.js";
 import { STEP_BODIES } from "../../public/js/ui/steps.js";
 
@@ -20,15 +25,16 @@ function filled() {
   const { state, ui } = store;
   Object.assign(state, { saved: [cat], grammarIndex: 6, current: newSession(60, dateKey(now()), false) });
   state.days["2026-12-16"] = { sessions: [{ length: 30, exp: 30 }] };
-  Object.assign(ui.anki, { status: "ok", decks: ["Kaishi"], due: { review: 1, learn: 2 }, reviewed: 3, words: [cat] });
+  Object.assign(ui.anki, { status: "ok", decks: ["Kaishi"], due: { review: 1, learn: 2, fresh: 3 }, reviewed: 3 });
   ui.lessons[6] = { parts: Array(4).fill({ title: "Part", words: "", html: "<p>Text</p>" }) };
   Object.assign(ui, { query: "cat", results: [cat] });
+  ui.speaking = { cards: [{ ...cat, sentence: "猫だ。", target: "猫", kana: "ねこだ。", translation: "It's a cat.", audio: "a.mp3", options: ["It's a cat.", "It's a dog."], right: 0, picked: null }], at: 0, shown: true };
   const level = { level: 1, into: 0, need: 40 };
   ui.last = { exp: 60, from: level, to: { ...level, level: 2 }, clearedChapter: 0, firstToday: true, episode: 1, learned: [5] };
   return store;
 }
 
-const views = { homeView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
+const views = { homeView, checkView, speakView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
 const check = (html) => assert.doesNotMatch(html, /undefined|NaN|\[object/);
 
 test("every screen draws, filled in and on the first day", () => {
@@ -42,6 +48,51 @@ test("every step has something to show", () => {
   assert.deepEqual(Object.keys(STEP_BODIES).sort(), Object.keys(STEPS).sort());
   for (const body of Object.values(STEP_BODIES)) check(body(filled()));
   const asking = filled();
-  asking.state.current.check = { lesson: 5, questions: [["猫だ。", "It's a cat."]], at: 0, shown: true };
-  check(STEP_BODIES.grammar(asking));
+  const questions = [
+    { ask: "It's a cat.", options: ["猫だ。", "犬だ。", "魚だ。"], right: 0 },
+    { ask: "It's a cat.", answer: "猫だ。" },
+  ];
+  for (const at of [0, 1, 2])
+    for (const shown of [false, true])
+      for (const missed of [0, 1]) {
+        asking.state.current.check = { lesson: 5, questions, at, shown, picked: shown ? 1 : null, missed };
+        check(STEP_BODIES.grammar(asking));
+      }
+});
+
+test("today's list draws at every point, with and without Anki", () => {
+  for (const status of ["ok", "checking", "offline", "denied"]) {
+    const store = filled();
+    const { state, ui } = store;
+    Object.assign(ui.anki, { status });
+    state.settings.deck = "Kaishi";
+    state.today = { ...newRun({ ...state, days: {} }, LESSONS, dateKey(now()), null), elapsed: 60 };
+    state.today.items.splice(1, 1, { id: "check", lesson: 5, done: false }, { id: "read", done: false }, { id: "kana", done: false });
+    for (const item of [...state.today.items]) {
+      check(homeView(store));
+      Object.assign(item, item.id === "read" ? { lesson: 6, part: 0 } : {}, { done: true });
+      if (item === state.today.items.at(-1)) state.today.items.push({ id: "speak", done: false, extra: true });
+    }
+    check(homeView(store));
+    ui.speaking = { done: true };
+    check(speakView(store));
+    state.today.check = { lesson: 5, failed: true };
+    check(checkView(store));
+  }
+});
+
+test("every way of saying a sentence draws, with and without a voice, and only shows it when it should", () => {
+  CHAPTERS.forEach((_, chapter) => {
+    for (const audio of ["a.mp3", ""])
+      for (const shown of [false, true]) {
+        const store = filled();
+        store.state.chapter = chapter;
+        Object.assign(store.ui.speaking, { shown });
+        store.ui.speaking.cards[0].audio = audio;
+        const html = speakView(store);
+        check(html);
+        if (shown) assert.match(html, /ねこだ/);
+        else if (CHAPTERS[chapter].speaking !== "swap" && audio) assert.doesNotMatch(html, /ねこだ/);
+      }
+  });
 });

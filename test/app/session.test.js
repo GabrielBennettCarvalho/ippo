@@ -1,55 +1,79 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createSpeaking } from "../../public/js/app/speaking.js";
 import { createStore } from "../../public/js/app/store.js";
 import { createNavigation } from "../../public/js/app/navigation.js";
 import { createAnki } from "../../public/js/app/anki.js";
 import { createGrammar } from "../../public/js/app/grammar.js";
 import { createSession } from "../../public/js/app/session.js";
+import { createToday } from "../../public/js/app/today.js";
 import { LESSONS } from "../../public/data/guide/index.js";
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** The app without a browser: Anki, the lesson files and the saved state are stand-ins. */
-function ippo(saved, { loadLesson = async () => ({ examples: ["a", "b", "c", "d"] }), status = "ok" } = {}) {
+function ippo(saved, { loadLesson = async () => ({ examples: ["a", "b", "c", "d"].map((x) => [x, `${x} in English`]) }), status = "ok" } = {}) {
   let time = new Date(2026, 11, 18, 12).getTime();
   const store = createStore({ read: () => saved, write() {} }, () => new Date(time));
   const cards = {
     connect: async () => status,
     deckNames: async () => ["Default", "Kaishi"],
-    reviewedToday: async () => 5,
-    deckDue: async () => ({ review: 1, learn: 0, fresh: 0 }),
-    studiedCards: async () => 158,
-    wordsToUse: async () => [{ word: "猫", reading: "ねこ", meaning: "cat" }],
+    reviewed: 5,
+    reviewedToday: async () => cards.reviewed,
+    deckDue: async () => ({ review: 40, learn: 0, fresh: 0 }),
+    knownCards: async () => 73,
+    sentencesToSay: async () => ["猫だ。", "犬だ。", "魚だ。", "人だ。"].map((sentence) => ({ sentence, translation: `${sentence} in English`, audio: "a.mp3" })),
+    sound: async (file) => `data:${file}`,
   };
   const anki = createAnki(store, cards);
-  const grammar = createGrammar(store, { loadLesson, finishStep: (s) => session.finishStep(s) });
-  const session = createSession(store, { anki, grammar, go: (view) => navigation.go(view) });
-  const navigation = createNavigation(store, { session });
-  return { ...store, anki, grammar, session, navigation, wait: (seconds) => (time += seconds * 1000) };
+  const go = (view) => navigation.go(view);
+  const today = createToday(store, { anki, go });
+  const grammar = createGrammar(store, { loadLesson, finishStep: (s) => session.finishStep(s), today, go });
+  const played = [];
+  const speaking = createSpeaking(store, { cards, play: async (url) => played.push(url), loadLesson, finishStep: (s) => session.finishStep(s), today, go });
+  const session = createSession(store, { anki, grammar, speaking, today, go });
+  const navigation = createNavigation(store, { home: { enter: today.celebrate }, session, guide: { enter: grammar.openGuide }, speak: { enter: () => speaking.open() } });
+  /** Goes through the test on screen with this many wrong answers. */
+  const takeTest = async (wrong = 0) => {
+    const { check } = ui().view === "check" ? store.state.today : store.state.current;
+    for (const q of check.questions) {
+      const good = wrong-- <= 0;
+      if (q.options) grammar.choose(good ? q.right : (q.right + 1) % 3);
+      grammar.next(q.options ? true : good);
+    }
+    await settled();
+  };
+  const ui = () => store.ui;
+  return { ...store, takeTest, cards, anki, grammar, speaking, played, today, session, navigation, wait: (seconds) => (time += seconds * 1000) };
 }
 
-test("a whole session: Anki, an older lesson's questions, reading, speaking, stamp", async () => {
+test("a whole session: Anki, an older lesson's test, reading, speaking, stamp", async () => {
   const last = LESSONS[5].parts - 1;
-  const app = ippo({ grammarIndex: 5, grammarPart: last, checks: { 4: ["2026-12-16"] } });
+  const passed = ["2026-12-01", "2026-12-02"];
+  const app = ippo({ grammarIndex: 5, grammarPart: last, checks: { 1: passed, 2: passed, 4: ["2026-12-16"] } });
   const { state, ui } = app;
   app.session.start(30);
   app.wait(90);
   app.session.finishStep("done");
   await settled();
-  assert.deepEqual([state.settings.deck, state.known, state.current.steps[0].elapsed], ["Kaishi", 158, 90]);
+  assert.deepEqual([state.settings.deck, state.known, state.current.steps[0].elapsed], ["Kaishi", 73, 90]);
 
-  assert.equal(state.current.check.lesson, 4);
-  for (let i = 0; i < 3; i++) await app.grammar.answer(true);
-  assert.deepEqual([state.current.check, state.current.learned], [null, [4]]);
+  assert.deepEqual([state.current.check.lesson, state.current.check.questions[0].options], [4, undefined]); // say it this time
+  await app.takeTest();
+  assert.deepEqual(state.current.learned, [4]);
+  await app.grammar.leaveCheck();
+  assert.equal(state.current.check, null);
 
-  app.grammar.turnPage(1); // finishes lesson 5, which asks about it
+  app.grammar.turnPage(1); // finishes lesson 5, so its test comes
   await settled();
   assert.deepEqual([state.grammarIndex, state.current.check.lesson], [6, 5]);
-  for (let i = 0; i < 3; i++) await app.grammar.answer(i > 0); // one miss
+  await app.takeTest(1);
+  assert.equal(state.checks[5], undefined);
+  await app.grammar.leaveCheck();
   await settled();
-  assert.deepEqual([state.checks[5], ui.anki.words.length], [undefined, 1]);
+  assert.equal(ui.speaking.cards.length, 3);
 
-  app.session.finishStep("done");
+  for (let i = 0; i < 3; i++) app.speaking.next();
   assert.deepEqual([ui.view, ui.last.exp, state.days["2026-12-18"].sessions.length], ["done", 30, 1]);
 });
 
@@ -71,4 +95,103 @@ test("lessons that don't load are asked about another day", async () => {
   app.session.finishStep("done");
   await settled();
   assert.deepEqual([app.state.current.check, app.state.checks, app.ui.anki.status], [null, {}, "offline"]);
+});
+
+const PASSED = ["2026-12-01", "2026-12-02"];
+const upTo = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, PASSED]));
+
+test("a day without pressing anything first: Anki, a part, speaking, stamp", async () => {
+  const app = ippo({ grammarIndex: 6, grammarPart: 1, checks: upTo(6) });
+  const { state, ui, today } = app;
+  const done = () => state.today.items.filter((i) => i.done).map((i) => i.id);
+  await app.anki.refresh({ connect: true });
+  await today.poll();
+  assert.deepEqual(done(), []); // 5 reviews so far
+
+  app.cards.reviewed = 10;
+  await today.poll();
+  assert.deepEqual(done(), ["anki"]);
+
+  app.navigation.go("guide");
+  app.grammar.finishPart();
+  assert.deepEqual([state.grammarPart, ui.view, done()], [2, "home", ["anki", "read"]]);
+
+  app.wait(120);
+  app.navigation.go("speak");
+  await settled();
+  const [card] = ui.speaking.cards;
+  assert.equal(card.options[card.right], card.translation);
+  app.speaking.understand(card.right);
+  await app.speaking.listen();
+  for (let i = 0; i < 3; i++) app.speaking.next();
+  assert.deepEqual([app.played, ui.view, ui.last.exp, ui.last.firstToday], [["data:a.mp3"], "done", 10, true]);
+  assert.equal(state.days["2026-12-18"].sessions.length, 1);
+  assert.deepEqual([state.today.items.at(-1).id, state.today.items.at(-1).goal], ["anki", 20]);
+  app.navigation.go("home");
+  assert.equal(ui.view, "home"); // celebrated once
+});
+
+test("a lesson read from the menu ends in its test, and only counts once that's passed", async () => {
+  const last = LESSONS[6].parts - 1;
+  const app = ippo({ grammarIndex: 6, grammarPart: last, checks: upTo(6) });
+  const { state, ui } = app;
+  const read = () => state.today.items[1].done;
+  app.navigation.go("guide");
+  app.grammar.turnPage(1);
+  await settled();
+  assert.deepEqual([ui.view, state.grammarIndex, state.today.check.lesson, read()], ["check", 7, 6, false]);
+  await app.takeTest(1);
+  assert.deepEqual([state.checks[6], read()], [undefined, false]);
+  await app.grammar.again();
+  await app.takeTest();
+  assert.deepEqual([state.checks[6], read()], [["2026-12-18"], true]);
+  await app.grammar.leaveCheck("guide");
+  assert.deepEqual([ui.view, ui.guide.lesson, state.today.check], ["guide", 7, null]);
+});
+
+test("a test from the plan ticks itself off when it goes well", async () => {
+  const app = ippo({ grammarIndex: 5, grammarPart: 0, checks: upTo(4) });
+  const { state, ui } = app;
+  await app.grammar.ask(4);
+  assert.deepEqual([ui.view, state.today.items[1]], ["check", { id: "check", lesson: 4, done: false }]);
+  await app.takeTest();
+  assert.equal(state.today.items[1].done, true);
+});
+
+test("a while of anything earns the stamp too, time away doesn't", () => {
+  const app = ippo({ grammarIndex: 6, grammarPart: 0, checks: upTo(6) });
+  app.navigation.go("guide");
+  app.today.did("read", { lesson: 6, part: 0 });
+  for (let i = 0; i < 9; i++) app.wait(60), app.today.notice(), app.today.everySecond();
+  assert.deepEqual(app.state.days, {});
+  app.wait(7200); // asleep
+  app.today.notice();
+  assert.equal(Math.round(app.state.today.elapsed / 60), 14); // nine minutes and the five it waits
+  app.today.everySecond();
+  assert.equal(app.state.days["2026-12-18"].sessions.length, 1);
+});
+
+test("looking at the main page isn't studying", () => {
+  const app = ippo({});
+  app.today.notice();
+  assert.equal(app.state.today, null);
+});
+
+test("without Anki, the sentences come from a lesson you've read", async () => {
+  const app = ippo({ grammarIndex: 6 }, { loadLesson: async () => ({ examples: [["<mark>猫</mark>だ。", "It's a cat."]] }) });
+  await app.speaking.start(); // no deck chosen yet
+  assert.deepEqual([app.ui.speaking.cards[0].sentence, app.ui.speaking.cards[0].audio], ["猫だ。", ""]);
+});
+
+test("speaking goes on for as long as you like", async () => {
+  const app = ippo({ settings: { deck: "Kaishi" } });
+  app.today.did("speak"); // on the plan already
+  app.navigation.go("speak");
+  await settled();
+  for (let i = 0; i < 3; i++) app.speaking.next();
+  assert.deepEqual([app.ui.view, app.ui.speaking], ["speak", { done: true }]);
+  app.navigation.go("home");
+  app.navigation.go("speak");
+  await settled();
+  assert.equal(app.ui.speaking.cards.length, 3);
 });
