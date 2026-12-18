@@ -1,6 +1,7 @@
 // Word lookup: finds the Japanese word at a position in a piece of text, undoing
 // conjugations (食べなかった → 食べる) the way Yomitan-style dictionaries do.
 import { isKind, originals } from "./conjugation.js";
+import { plainRomaji, romaji } from "./romaji.js";
 import { isJapanese } from "./text.js";
 
 /**
@@ -166,9 +167,15 @@ export function search(dictionary, query, limit = 30) {
       .filter((e) => !exact || e.word !== exact.word || e.reading !== exact.reading);
     return [...(exact ? [exact] : []), ...rest].slice(0, limit);
   }
+  const sounds = (dictionary.sounds ??= entries.map(([, kana]) => kana.map((k) => plainRomaji(romaji(k)))));
+  const sound = plainRomaji(q);
   const hits = [];
-  entries.forEach(([, , senses], i) => {
+  entries.forEach(([kanji, , senses], i) => {
     let best = Infinity;
+    for (const s of sounds[i]) {
+      if (s === sound) best = kanji.length ? 2 : 3; // 水 before ミズ
+      else if (sound.length > 2 && s.startsWith(sound)) best = Math.min(best, 30 + s.length / 100);
+    }
     senses.forEach(([, gloss], s) =>
       gloss.toLowerCase().split("; ").forEach((g, n) => {
         const bare = g.replace(/^to /, "").replace(/ \(.*$/, "");

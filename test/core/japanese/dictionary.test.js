@@ -52,3 +52,10 @@ test("searches in both languages", () => {
   assert.equal(search("たべる")[0].word, "食べる");
   assert.equal(search("friend")[0].word, "友達");
 });
+
+test("searches in romaji, however the long vowels are typed", () => {
+  for (const query of ["taberu", "Taberu"]) assert.equal(search(query)[0].word, "食べる");
+  assert.ok(search("tabe").slice(0, 3).some((e) => e.word === "食べる")); // half typed
+  for (const query of ["toukyou", "tokyo", "tōkyō"]) assert.ok(search(query).some((e) => e.reading === "とうきょう"), query);
+  assert.ok(["neko", "mizu", "tomodachi"].every((q, i) => search(q)[0].word === ["猫", "水", "友達"][i]));
+});

@@ -26,6 +26,13 @@ const PARTICLES = { は: "wa", へ: "e", を: "o" };
 
 const toHiragana = (s) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
+/** The basic kana, for practice. Without を, which sounds like お. */
+export const KANA = { hiragana: "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん" };
+KANA.katakana = KANA.hiragana.replace(/./g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
+/** The sound of one kana, は as ha. */
+export const kanaSound = (kana) => TABLE[toHiragana(kana)];
+
 /** Romaji for a kana reading, or "" if it still has kanji in it. */
 export function romaji(kana) {
   if (PARTICLES[kana]) return PARTICLES[kana];
@@ -65,3 +72,7 @@ export function romaji(kana) {
   }
   return out;
 }
+
+/** Romaji without the differences people type: toukyou, tōkyō and tokyo are the same. */
+export const plainRomaji = (s) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f' -]/g, "").replace(/ou/g, "o").replace(/([aiueo])\1+/g, "$1");
