@@ -4,7 +4,7 @@ import { themeOf } from "./theme.js";
 
 const WIDE = matchMedia("(min-width: 981px)"); // the lesson list has its own column
 
-export function installEvents({ store, session, today, grammar, speaking, anki, words, settings, navigation, renderer }) {
+export function installEvents({ store, session, today, grammar, speaking, anki, words, settings, transfer, navigation, renderer }) {
   const { state, ui, record } = store;
   record(() => (ui.lessonsOpen = WIDE.matches));
 
@@ -67,6 +67,15 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
       words.toggle(ui.results[Number(el.dataset.i)]);
       renderer.drawResults();
       if (ui.view !== "words") document.getElementById("search").focus(); // the results under the box only show while you're in it
+    },
+    "copy-progress": async (el) => (el.textContent = (await transfer.copy()) ? "Copied" : "Couldn't copy"),
+    async "paste-progress"() {
+      const copied = await transfer.copied();
+      const days = (save) => Object.keys(save.days).length;
+      if (!copied) return alert("There's no ippo progress on the clipboard, or the browser didn't let ippo read it.");
+      if (!confirm(`Replace the progress here (days studied: ${days(state)}) with the copied one (days studied: ${days(copied)})? This can't be undone.`)) return;
+      transfer.replace(copied);
+      anki.refresh({ connect: true });
     },
     forget: (el) => words.toggle({ word: el.dataset.word, reading: el.dataset.reading }),
   };

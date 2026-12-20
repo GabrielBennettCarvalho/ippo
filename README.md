@@ -48,7 +48,8 @@ If Anki doesn't ask and the dot next to "Anki" stays red, open Tools → Add-ons
 add `"http://localhost:4321"` to `webCorsOriginList` and restart Anki.
 
 Your progress is saved in the browser, so clearing the browser's data for this page deletes it. The online
-page and the one on your computer each keep their own.
+page and the one on your computer each keep their own. To bring it across, press Copy under Settings →
+Progress on one and Paste on the other.
 
 If you're coming back to a lot of overdue cards, turn on FSRS in the deck's options in Anki. It handles
 them better than the old scheduler.

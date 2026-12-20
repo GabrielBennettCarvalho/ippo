@@ -1,6 +1,7 @@
 import { LESSONS } from "../../../data/guide/index.js";
 import { kanaOf } from "../../core/progress.js";
 import { LENGTHS } from "../../core/session.js";
+import { button } from "../components.js";
 import { esc } from "../html.js";
 
 export function settingsView({ state, ui }) {
@@ -47,6 +48,10 @@ export function settingsView({ state, ui }) {
           <select name="theme">${["system", "light", "dark"]
             .map((t) => `<option value="${t}" ${s.theme === t ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`)
             .join("")}</select></label>
+      </div>
+      <div class="group">
+        <h2>Progress</h2>
+        <div class="row">${button("copy-progress", "Copy", "ghost")}${button("paste-progress", "Paste", "ghost")}</div>
       </div>
     </section>`;
 }

@@ -7,8 +7,10 @@ import { createSpeaking } from "./app/speaking.js";
 import { createSettings } from "./app/settings.js";
 import { createStore } from "./app/store.js";
 import { createToday } from "./app/today.js";
+import { createTransfer } from "./app/transfer.js";
 import { createWords } from "./app/words.js";
 import * as cards from "./io/anki.js";
+import * as clipboard from "./io/clipboard.js";
 import * as data from "./io/data.js";
 import { play } from "./io/sound.js";
 import * as storage from "./io/storage.js";
@@ -21,6 +23,7 @@ const store = createStore(storage, () => new Date());
 const anki = createAnki(store, cards);
 const words = createWords(store, data.loadDictionary);
 const settings = createSettings(store);
+const transfer = createTransfer(store, clipboard);
 // These five need each other, so some are handed over as calls for later.
 const go = (view) => navigation.go(view);
 const today = createToday(store, { anki, go });
@@ -43,7 +46,7 @@ const navigation = createNavigation(store, {
 });
 
 const renderer = createRenderer(store, document.getElementById("app"));
-installEvents({ store, session, today, grammar, speaking, anki, words, settings, navigation, renderer });
+installEvents({ store, session, today, grammar, speaking, anki, words, settings, transfer, navigation, renderer });
 installLookup({ state: store.state, words });
 
 store.subscribe(renderer.draw);

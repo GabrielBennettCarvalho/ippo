@@ -91,6 +91,11 @@ export function createStore(storage, now) {
       notify();
     },
     subscribe: (subscriber) => subscribers.push(subscriber),
+    /** Puts another save in this one's place, for good. */
+    replace(saved) {
+      record(() => Object.assign(state, complete(saved, dateKey(now()))));
+      notify();
+    },
     /** Takes over what another tab saved, or this one would overwrite it. */
     reload() {
       Object.assign(state, read());

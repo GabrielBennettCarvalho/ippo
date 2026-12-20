@@ -38,8 +38,10 @@ public/
     app/          what the user can do: changes state, calls the outside world
       store.js    state, defaults, loading older saves, update/subscribe
       today.js · session.js · grammar.js · speaking.js · anki.js · words.js · settings.js · navigation.js
+      transfer.js (copy and paste your progress)
     io/           the outside world, one file per thing
       storage.js (localStorage) · anki.js (AnkiConnect) · data.js (lesson and dictionary files) · sound.js
+      clipboard.js
     ui/           HTML and browser events
       render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js
       header.js · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
