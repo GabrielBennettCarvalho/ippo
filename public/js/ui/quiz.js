@@ -13,23 +13,34 @@ export function optionList(action, { options, right }, picked) {
     .join("")}</div>`;
 }
 
+/** What a reply answers. */
+const linesBefore = (lines = []) =>
+  lines.length ? `<div class="before">${lines.map(([ja, en]) => `<p><span class="jp">「${esc(ja)}」</span><small>${esc(en)}</small></p>`).join("")}</div>` : "";
+
+const nameOf = ({ practice }) => (practice ? "Practice" : "Test");
+
 const title = (check, where) =>
   `<p class="lesson"><span class="muted">${where}</span><strong>${esc(LESSONS[check.lesson].title)}</strong></p>`;
 
 function result(state, check) {
-  const { lesson, questions, missed, read } = check;
-  const right = `${questions.length - missed} of ${questions.length} right`;
+  const { lesson, questions, missed, practice, read } = check;
+  const right = `${questions.length - missed.length} of ${questions.length} right`;
   const inSession = state.current?.check === check;
   const onward = inSession ? button("leave-check", "Go on") : read ? button("next-lesson", "Next lesson") : button("leave-check", "Home");
-  if (missed)
-    return `${title(check, "Test")}
-      <p class="ask">${right}. You need all of them.</p>
-      <div class="row">${button("again", "Try again")}${textButton("leave-check", "Later")}</div>`;
-  const learned = statusOf(state, LESSONS, lesson) === "learned";
-  return `${title(check, "Test")}
+  const home = !inSession && read ? textButton("leave-check", "Home") : "";
+  const status = statusOf(state, LESSONS, lesson);
+  if (practice || missed.length) {
+    const comesBack = !practice && status !== "new" && !state.already.includes(lesson);
+    return `${title(check, nameOf(check))}
+      <p class="ask">${right}.</p>
+      ${comesBack ? `<p class="hint">${missed.length === 1 ? "The one you missed comes" : `The ${missed.length} you missed come`} back tomorrow.</p>` : ""}
+      <div class="row">${onward}${button("again", "Practice again", "ghost")}${home}</div>`;
+  }
+  const learned = status === "learned";
+  return `${title(check, nameOf(check))}
     <p class="ask">${right}. <span class="tag ok">${learned ? "Learned" : "Passed"}</span></p>
     ${learned ? "" : `<p class="hint">Pass it once more on another day and the lesson counts as learned.</p>`}
-    <div class="row">${onward}${!inSession && read ? textButton("leave-check", "Home") : ""}</div>`;
+    <div class="row">${onward}${home}</div>`;
 }
 
 export function quiz(state, check) {
@@ -40,7 +51,8 @@ export function quiz(state, check) {
   const last = at + 1 === questions.length;
   return `
     <section class="quiz">
-      ${title(check, `Test · ${at + 1} of ${questions.length}`)}
+      ${title(check, `${nameOf(check)} · ${at + 1} of ${questions.length}`)}
+      ${linesBefore(q.before)}
       ${
         q.options
           ? `<p class="${isKana ? "big-kana jp" : "ask"}">${isKana ? q.ask : `Which one means this?<br>${esc(q.ask)}`}</p>

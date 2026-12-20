@@ -3,6 +3,8 @@ import { withoutOldCheck } from "./check.js";
 import { newMilestones, rememberMilestones } from "./milestones.js";
 import { cleared, episodes, levelFor, totalExp } from "./progress.js";
 
+const CARDS_PER_EXP = 4; // past the goal; about what the recipes ask for in a minute
+
 // Minutes are a guide, not a rule; each one finished is 1 EXP.
 export const RECIPES = {
   10: { name: "Busy day", jp: "忙しい日", steps: [["anki", 10]] },
@@ -66,6 +68,14 @@ export function restoreSession(session, today) {
   return withoutOldCheck(session);
 }
 
+/* ---------- cards ---------- */
+
+/** Reviews past the goal. reviewed: today's, so the ones an earlier session that day counted are left out. */
+export function extraCards(state, session, reviewed) {
+  const counted = (state.days[session.date]?.sessions ?? []).map((s) => s.cards ?? 0);
+  return Math.max(0, reviewed - Math.max(state.settings.targets[session.length], ...counted));
+}
+
 /* ---------- finishing ---------- */
 
 /** Skipping everything earns no stamp. */
@@ -76,10 +86,11 @@ export function stampSession(state, lessons) {
   const session = state.current;
   const day = (state.days[session.date] ||= { sessions: [], notes: [] });
   const timed = Math.round(session.steps.reduce((sum, s) => sum + s.elapsed, 0) / 60);
-  const exp = session.steps.reduce((sum, s) => sum + (s.status === "done" ? s.minutes : 0), 0);
-  day.sessions.push({ length: session.length, timed, exp });
+  const { cards, extra = 0 } = session.steps.find((s) => s.cards) ?? {};
+  const exp = session.steps.reduce((sum, s) => sum + (s.status === "done" ? s.minutes : 0), 0) + Math.round(extra / CARDS_PER_EXP);
+  day.sessions.push({ length: session.length, timed, exp, ...(cards && { cards }) });
   state.current = null;
-  return tell(state, lessons, { exp, learned: session.learned ?? [], firstToday: day.sessions.length === 1 });
+  return { ...tell(state, lessons, { exp, learned: session.learned ?? [], firstToday: day.sessions.length === 1 }), cards, extra };
 }
 
 /** For the finish screen: what the EXP just added to the days did to level and chapter, and any milestone reached. */

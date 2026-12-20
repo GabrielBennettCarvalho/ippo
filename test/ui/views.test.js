@@ -45,20 +45,34 @@ test("every screen draws, filled in and on the first day", () => {
   }
 });
 
+test("cards past the goal show as a plus: while you review, in the list and at the end", () => {
+  const store = filled();
+  store.ui.anki.reviewed = 160; // the goal is 100
+  assert.match(sessionView(store), /\+60</);
+  Object.assign(store.state.current.steps[0], { status: "done", cards: 160, extra: 60 });
+  assert.match(sessionView(store), /\+60<.*160 cards/s);
+  Object.assign(store.ui.last, { cards: 160, extra: 60 });
+  assert.match(doneView(store), /160 Anki cards .*\+60</);
+});
+
 test("every step has something to show", () => {
   assert.deepEqual(Object.keys(STEP_BODIES).sort(), Object.keys(STEPS).sort());
   for (const body of Object.values(STEP_BODIES)) check(body(filled()));
   const asking = filled();
   const questions = [
     { ask: "It's a cat.", options: ["猫だ。", "犬だ。", "魚だ。"], right: 0 },
-    { ask: "It's a cat.", answer: "猫だ。" },
+    { ask: "It's a cat.", answer: "猫だ。", before: [["何？", "What <is> it?"]] },
   ];
   for (const at of [0, 1, 2])
     for (const shown of [false, true])
-      for (const missed of [0, 1]) {
-        asking.state.current.check = { lesson: 5, questions, at, shown, picked: shown ? 1 : null, missed };
-        check(STEP_BODIES.grammar(asking));
-      }
+      for (const missed of [[], ["It's a cat."]])
+        for (const practice of [false, true]) {
+          asking.state.current.check = { lesson: 5, questions, at, shown, picked: shown ? 1 : null, missed, practice };
+          const html = STEP_BODIES.grammar(asking);
+          check(html);
+          assert.equal(html.includes("「何？」</span><small>What &lt;is&gt; it?"), at === 1);
+          if (at === 2) assert.equal(/back tomorrow/.test(html), missed.length === 1 && !practice);
+        }
 });
 
 test("the roadmap draws with a pace to go by", () => {

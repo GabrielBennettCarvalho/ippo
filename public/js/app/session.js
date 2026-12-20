@@ -1,16 +1,22 @@
 // Going through a study session.
 import { LESSONS } from "../../data/guide/index.js";
-import { activeStep, dateKey, deservesStamp, newSession, stampSession, startClock, stopClock } from "../core/session.js";
+import { activeStep, dateKey, deservesStamp, extraCards, newSession, stampSession, startClock, stopClock } from "../core/session.js";
+import { ankiToday } from "./today.js";
 
 const SAVE_CLOCK_EVERY = 10_000; // ms
 
 export function createSession({ state, ui, now, update, record }, { anki, grammar, speaking, today, go }) {
   // What each kind of step does when it begins and when it's finished.
+  // result: what to remember of it once it's done.
   // byHand: only you know it's done, so finishing it here also ticks it off today's list.
   const steps = {
     anki: {
       enter: () => anki.refresh(),
       leave: () => anki.countKnown(),
+      result() {
+        const cards = ankiToday(ui)?.reviewed;
+        return cards ? { cards, extra: extraCards(state, state.current, cards) } : {};
+      },
     },
     grammar: { enter: () => grammar.start() },
     kana: { byHand: true },
@@ -48,6 +54,7 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
       update(() => {
         stopClock(done, time());
         done.status = status;
+        if (status === "done") Object.assign(done, steps[done.id]?.result?.());
         startClock(step(), time());
       });
       steps[done.id]?.leave?.();

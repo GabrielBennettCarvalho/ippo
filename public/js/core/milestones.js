@@ -1,5 +1,5 @@
 // The stops between chapters, which one comes next, and about when you'll get there.
-import { CHAPTERS, chapterNow, episodes, goalsOf, standing, statusOf } from "./progress.js";
+import { CHAPTERS, chapterNow, daysFrom, episodes, goalsOf, standing, statusOf } from "./progress.js";
 
 const words = (need) => ({ kind: "words", need, name: `${need.toLocaleString("en-US")} words you know well` });
 const days = (need) => ({ kind: "days", need, name: `${need} days studied` });
@@ -47,8 +47,6 @@ export const milestonesOf = (chapter, state, all) =>
 
 const WINDOW = 28; // days looked back on
 const ENOUGH = 7; // days before a pace means anything
-
-const daysFrom = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 /** Words, lessons and days a day, over the last weeks. A kind is missing while there's too little to go by. */
 export function paceOf(state, today) {

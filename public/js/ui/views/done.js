@@ -1,8 +1,8 @@
 import { LESSONS } from "../../../data/guide/index.js";
 import { CHAPTERS } from "../../core/progress.js";
-import { chapterName, episodeTag } from "../components.js";
+import { chapterName, episodeTag, plusCards } from "../components.js";
 import { gloss } from "../gloss.js";
-import { esc } from "../html.js";
+import { esc, num } from "../html.js";
 import { homeView } from "./home.js";
 
 export function doneView(store) {
@@ -27,6 +27,7 @@ export function doneView(store) {
             ? `<p class="banner"><span class="jp">レベルアップ！</span></p>`
             : ""
       }
+      ${l.cards ? `<p class="learned">${num(l.cards)} Anki card${l.cards === 1 ? "" : "s"} ${l.extra ? plusCards(l.extra) : ""}</p>` : ""}
       ${l.milestones.map((name) => `<p class="learned"><span class="tag">Milestone</span> ${name}</p>`).join("")}
       ${l.learned.map((i) => `<p class="learned"><span class="tag ok">Learned</span> ${esc(LESSONS[i].title)}</p>`).join("")}
       <div class="lv lv-done">

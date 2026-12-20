@@ -310,6 +310,9 @@
 .say-word b { font-size: 24px; font-weight: 600; color: var(--ink); }
 
 /* ---------- grammar check ---------- */
+.before { display: grid; gap: 8px; margin: 18px 0 0; padding-left: 14px; border-left: 2px solid var(--line); }
+.before p { margin: 0; font-size: 18px; }
+.before small { display: block; color: var(--ink-2); font-size: 14px; }
 .quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
 .quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
 .quiz mark { background: none; color: var(--shu); }

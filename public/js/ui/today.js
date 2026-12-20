@@ -40,7 +40,7 @@ const ITEMS = {
     action: () => ["Read", "nav", "guide"],
   },
   check: {
-    title: (_, { lesson }) => `Pass the test on ${esc(LESSONS[lesson].title)}`,
+    title: (_, { lesson }) => `Take the test on ${esc(LESSONS[lesson].title)}`,
     action: (_, { lesson }) => ["Start", "ask", lesson],
   },
   kana: {

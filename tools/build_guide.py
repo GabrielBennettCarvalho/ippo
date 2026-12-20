@@ -3,6 +3,7 @@
 Source:  https://kenrick95.github.io/itazuraneko/grammar/taekim.html
 License: CC BY-NC-SA 3.0 US (the output keeps that license, see CREDITS.md)
 Usage:   python -X utf8 tools/build_guide.py path/to/taekim.html
+         python -X utf8 tools/build_guide.py --sentences    only picks the test sentences again, from the lessons made before
 
 Only a short list of plain tags is kept; scripts, styles and attributes are dropped.
 """
@@ -10,6 +11,7 @@ import html
 import json
 import re
 import sys
+from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -190,26 +192,57 @@ def blocks(nodes):
 
 
 PAIR = re.compile(r'<li class="ja">((?:(?!</?li).)*)</li><li class="en">((?:(?!</?li).)*)</li>')
-NUMBER_OR_SPEAKER = re.compile(r"^(?:\d+\.\s*)?(?:[^\s:：<]{1,8}\s*[:：]\s*)?")
+NUMBER_OR_SPEAKER = re.compile(r"^(?:\d+\.\s*)?(?:(?P<speaker>[^\s:：<]{1,11})\s*[:：]\s*)?")
+SAME_LIST = re.compile(r"(?:</?ul>|<br>|\s)*")
+# Replies in the guide that don't name who's speaking. Without the line before they can't be worked out.
+REPLIES = {"バスできた。", "暇だから。", "ボブのシャツだ。", "ボブのだ。", "ううん、これだけ。", "あるわけないでしょう。", "分かるわけないよ！"}
+LINES_BEFORE = 2
+
+
+def bare_text(s):
+    return html.unescape(re.sub(r"<[^>]+>", "", s)).strip()
+
+
+def is_retelling(line, before):
+    """A and B in the guide can also be two ways to say one thing. Showing one would give the other away."""
+    return bool(before) and SequenceMatcher(None, before[-1][0], line[0]).ratio() > 0.7
+
+
+def with_lines_before(text):
+    """Every Japanese line with its translation, and what was said before it if it belongs to a dialogue."""
+    end, talk, last = None, [], None
+    for m in PAIR.finditer(text):
+        ja, en = m.groups()
+        speaker = NUMBER_OR_SPEAKER.match(ja)["speaker"]
+        ja, en = NUMBER_OR_SPEAKER.sub("", ja), NUMBER_OR_SPEAKER.sub("", en)
+        line = [bare_text(ja), bare_text(en)]
+        follows = end is not None and SAME_LIST.fullmatch(text, end, m.start())
+        if not follows or not speaker:
+            talk = []
+        before = talk[-LINES_BEFORE:] if speaker else [last] if follows and line[0] in REPLIES else []
+        yield ja, en, [] if is_retelling(line, before) else before
+        if speaker:
+            talk.append(line)
+        end, last = m.end(), line
 
 
 def sentences(parts):
-    """Example sentences good enough to ask about: complete, correct, and not too long."""
+    """Example sentences good enough to ask about: complete, correct, and not too long. [Japanese, English, lines before if any]"""
     out, seen = [], set()
-    for ja, en in (pair for part in parts for pair in PAIR.findall(part["html"])):
-        ja, en = NUMBER_OR_SPEAKER.sub("", ja), NUMBER_OR_SPEAKER.sub("", en)
-        bare = html.unescape(re.sub(r"<[^>]+>", "", ja)).strip()
-        english = html.unescape(re.sub(r"<[^>]+>", "", en)).strip()
+    for ja, en, before in (line for part in parts for line in with_lines_before(part["html"])):
+        bare, english = bare_text(ja), bare_text(en)
         usable = (
             5 <= len(bare) <= 32
             and bare[-1] in "。？！"
             and not re.search(r"[→＋=＝]|<s>", ja)
             and len(english.split()) >= 2
+            and japanese_share(english) < 0.3
+            and not re.fullmatch(r"\([^)]*\)", english)  # a remark, not a translation
             and not re.search(r"incorrect|wrong|error|not correct|a bit strange", english, re.I)
         )
         if usable and bare not in seen:
             seen.add(bare)
-            out.append([ja.strip(), english])
+            out.append([ja.strip(), english, *([before] if before else [])])
     return out
 
 
@@ -259,7 +292,7 @@ def main(source):
 
     for old in OUT.glob("*.json"):
         old.unlink()
-    index = []
+    made = []
     for i, lesson in enumerate(lessons):
         parts = [{"title": t or lesson["title"], **blocks(b)} for t, b in lesson["raw"]]
         intro = parts[0]
@@ -268,10 +301,18 @@ def main(source):
             for key in ("words", "html"):
                 parts[0][key] = intro[key] + parts[0][key]
         parts = [p for p in parts if p["words"] or p["html"]]
-        examples = sentences(parts)
-        data = {"chapter": lesson["chapter"], "title": lesson["title"], "parts": parts, "examples": examples}
+        made.append({"chapter": lesson["chapter"], "title": lesson["title"], "parts": parts})
+    write_lessons(made)
+    (OUT / "vocab.json").write_text(json.dumps(taught, ensure_ascii=False), encoding="utf-8")
+    print(f"{len(taught)} vocabulary words")
+
+
+def write_lessons(lessons):
+    index = []
+    for i, lesson in enumerate(lessons):
+        data = {**lesson, "examples": sentences(lesson["parts"])}
         (OUT / f"{i:02}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        index.append({"chapter": lesson["chapter"], "title": lesson["title"], "parts": len(parts), "examples": len(examples)})
+        index.append({**lesson, "parts": len(data["parts"]), "examples": len(data["examples"])})
 
     body = ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in index)
     (OUT / "index.js").write_text(
@@ -279,9 +320,11 @@ def main(source):
         f"export const LESSONS = [\n{body},\n];\n",
         encoding="utf-8",
     )
-    (OUT / "vocab.json").write_text(json.dumps(taught, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(taught)} vocabulary words")
     print(f"{len(index)} lessons, {sum(x['parts'] for x in index)} parts")
 
 
-main(sys.argv[1])
+if sys.argv[1] == "--sentences":
+    files = sorted(OUT.glob("[0-9][0-9].json"))
+    write_lessons([json.loads(f.read_text(encoding="utf-8")) for f in files])
+else:
+    main(sys.argv[1])

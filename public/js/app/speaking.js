@@ -12,12 +12,12 @@ const SENTENCES = 3;
 export function createSpeaking({ state, ui, update }, { cards, play, loadLesson, finishStep, today, go }) {
   const current = () => ui.speaking?.cards[ui.speaking.at];
 
-  /** Without Anki: example sentences from the last lesson you read that has some. */
+  /** Without Anki: example sentences from the last lesson you read that has some. Not replies, they make no sense alone. */
   async function fromLessons() {
     const lesson = LESSONS.findLastIndex((l, i) => i < state.grammarIndex && l.examples);
     if (lesson < 0) return [];
     const { examples } = await loadLesson(lesson);
-    return shuffle(examples).map(([ja, en]) => ({ word: "", reading: "", meaning: "", sentence: ja.replace(/<[^>]+>/g, ""), kana: "", target: "", translation: en, audio: "" }));
+    return shuffle(examples.filter(([, , before]) => !before)).map(([ja, en]) => ({ word: "", reading: "", meaning: "", sentence: ja.replace(/<[^>]+>/g, ""), kana: "", target: "", translation: en, audio: "" }));
   }
 
   const speaking = {

@@ -49,7 +49,7 @@ function ippo(saved, { loadLesson = async () => ({ examples: ["a", "b", "c", "d"
 
 test("a whole session: Anki, an older lesson's test, reading, speaking, stamp", async () => {
   const last = LESSONS[5].parts - 1;
-  const passed = ["2026-12-01", "2026-12-02"];
+  const passed = ["2026-12-16", "2026-12-17"];
   const app = ippo({ grammarIndex: 5, grammarPart: last, checks: { 1: passed, 2: passed, 4: ["2026-12-16"] } });
   const { state, ui } = app;
   app.session.start(30);
@@ -69,13 +69,38 @@ test("a whole session: Anki, an older lesson's test, reading, speaking, stamp", 
   await settled();
   assert.deepEqual([state.grammarIndex, state.current.check.lesson], [6, 5]);
   await app.takeTest(1);
-  assert.equal(state.checks[5], undefined);
+  assert.deepEqual([state.checks[5], state.missed[5].on], [undefined, "2026-12-18"]);
   await app.grammar.leaveCheck();
   await settled();
   assert.equal(ui.speaking.cards.length, 3);
 
   for (let i = 0; i < 3; i++) app.speaking.next();
   assert.deepEqual([ui.view, ui.last.exp, state.days["2026-12-18"].sessions.length], ["done", 30, 1]);
+});
+
+test("twice the cards a session asks for: the count is kept and the extra ones earn EXP", async () => {
+  const app = ippo({});
+  const { state, ui, cards } = app;
+  await app.anki.refresh({ connect: true });
+  app.session.start(10);
+  cards.reviewed = 60; // the goal is 30
+  await app.today.poll();
+  app.session.finishStep("done");
+  assert.deepEqual([ui.view, ui.last.cards, ui.last.extra, ui.last.exp], ["done", 60, 30, 18]);
+  assert.equal(state.days["2026-12-18"].sessions[0].cards, 60);
+});
+
+test("without Anki, or when you skip it, no cards are counted", async () => {
+  const app = ippo({}, { status: "offline" });
+  await app.anki.refresh({ connect: true });
+  app.session.start(10);
+  app.session.finishStep("done");
+  assert.deepEqual([app.ui.last.cards, app.ui.last.extra, app.ui.last.exp], [undefined, 0, 10]);
+  const skipped = ippo({});
+  await skipped.anki.refresh({ connect: true });
+  skipped.session.start(30);
+  skipped.session.finishStep("skipped");
+  assert.equal(skipped.state.current.steps[0].cards, undefined);
 });
 
 test("the clock stops while you're on another screen", () => {
@@ -98,7 +123,7 @@ test("lessons that don't load are asked about another day", async () => {
   assert.deepEqual([app.state.current.check, app.state.checks, app.ui.anki.status], [null, {}, "offline"]);
 });
 
-const PASSED = ["2026-12-01", "2026-12-02"];
+const PASSED = ["2026-12-16", "2026-12-17"];
 const upTo = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, PASSED]));
 
 test("a day without pressing anything first: Anki, a part, speaking, stamp", async () => {
@@ -132,7 +157,7 @@ test("a day without pressing anything first: Anki, a part, speaking, stamp", asy
   assert.equal(ui.view, "home"); // celebrated once
 });
 
-test("a lesson read from the menu ends in its test, and only counts once that's passed", async () => {
+test("a lesson read from the menu ends in its test: a miss is the day's grammar too, and comes back tomorrow", async () => {
   const last = LESSONS[6].parts - 1;
   const app = ippo({ grammarIndex: 6, grammarPart: last, checks: upTo(6) });
   const { state, ui } = app;
@@ -142,12 +167,19 @@ test("a lesson read from the menu ends in its test, and only counts once that's 
   await settled();
   assert.deepEqual([ui.view, state.grammarIndex, state.today.check.lesson, read()], ["check", 7, 6, false]);
   await app.takeTest(1);
-  assert.deepEqual([state.checks[6], read()], [undefined, false]);
+  assert.deepEqual([state.checks[6], state.missed[6].asks.length, read()], [undefined, 1, true]);
   await app.grammar.again();
-  await app.takeTest();
-  assert.deepEqual([state.checks[6], read()], [["2026-12-18"], true]);
+  await app.takeTest(); // practice
+  assert.deepEqual([state.checks[6], state.today.items.filter((i) => i.done).length], [undefined, 1]);
   await app.grammar.leaveCheck("guide");
   assert.deepEqual([ui.view, ui.guide.lesson, state.today.check], ["guide", 7, null]);
+
+  app.wait(86_400);
+  app.today.begin();
+  assert.deepEqual(state.today.items[1], { id: "check", lesson: 6, done: false });
+  await app.grammar.ask(6);
+  await app.takeTest();
+  assert.deepEqual([state.checks[6], state.missed, read()], [["2026-12-19"], {}, true]);
 });
 
 test("a test from the plan ticks itself off when it goes well", async () => {
@@ -179,9 +211,9 @@ test("looking at the main page isn't studying", () => {
 });
 
 test("without Anki, the sentences come from a lesson you've read", async () => {
-  const app = ippo({ grammarIndex: 6 }, { loadLesson: async () => ({ examples: [["<mark>猫</mark>だ。", "It's a cat."]] }) });
+  const app = ippo({ grammarIndex: 6 }, { loadLesson: async () => ({ examples: [["<mark>猫</mark>だ。", "It's a cat."], ["うん。", "Yeah.", [["猫？", "A cat?"]]]] }) });
   await app.speaking.start(); // no deck chosen yet
-  assert.deepEqual([app.ui.speaking.cards[0].sentence, app.ui.speaking.cards[0].audio], ["猫だ。", ""]);
+  assert.deepEqual(app.ui.speaking.cards.map((c) => [c.sentence, c.audio]), [["猫だ。", ""]]);
 });
 
 test("speaking goes on for as long as you like", async () => {

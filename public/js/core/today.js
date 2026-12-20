@@ -25,7 +25,7 @@ const KINDS = {
   grammar(run, state, lessons) {
     if (state.settings.kanaMode) return { id: "kana" };
     const asked = run.items.filter((i) => i.id === "check").map((i) => i.lesson);
-    const lesson = lessonsToCheck(lessons, state.grammarIndex, state.checks, run.date, state.already).find((i) => !asked.includes(i));
+    const lesson = lessonsToCheck(state, lessons, run.date).find((i) => !asked.includes(i));
     if (lesson !== undefined) return { id: "check", lesson };
     return state.grammarIndex < lessons.length ? { id: "read" } : null;
   },

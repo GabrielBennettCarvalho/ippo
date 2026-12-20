@@ -1,6 +1,7 @@
 // What each step of a session shows. Its timing is in core/session.js, what it does in app/session.js.
 import { LESSONS } from "../../data/guide/index.js";
-import { button, outsideLink, progressBar } from "./components.js";
+import { extraCards } from "../core/session.js";
+import { button, outsideLink, plusCards, progressBar } from "./components.js";
 import { esc, num } from "./html.js";
 import { quiz } from "./quiz.js";
 import { reader } from "./reader.js";
@@ -17,10 +18,11 @@ function ankiStep({ state, ui }) {
   }
   const pct = Math.min(100, Math.round((reviewed / goal) * 100));
   const reached = reviewed >= goal;
+  const extra = extraCards(state, state.current, reviewed);
   return `
     ${progressBar(pct, reached ? "full" : "")}
     <p class="count"><strong>${reviewed}</strong> / ${goal}${due ? `<span class="muted"> · ${num(due.review + due.learn)} due</span>` : ""}
-      ${reached ? `<span class="tag ok">Goal reached</span>` : ""}</p>
+      ${extra ? plusCards(extra) : reached ? `<span class="tag ok">Goal reached</span>` : ""}</p>
     <p class="hint">3-second rule: blank after 3 seconds → <em>Again</em>.</p>
     <div class="row">
       <button class="btn ${reached ? "ghost" : "primary"}" data-action="open-anki" ${state.settings.deck ? "" : "disabled"}>Open in Anki</button>

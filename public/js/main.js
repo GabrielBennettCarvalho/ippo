@@ -62,3 +62,4 @@ setInterval(session.tick, 1000);
 setInterval(today.everySecond, 1000);
 setInterval(renderer.drawClock, 1000);
 setInterval(today.poll, 5000);
+addEventListener("focus", today.poll); // back from Anki: the timers are slow while the page is covered

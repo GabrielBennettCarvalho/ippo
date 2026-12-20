@@ -10,6 +10,9 @@ export const textButton = (action, label) => `<button class="link" data-action="
 /** script: "hiragana" or "katakana" */
 export const knowsKana = (script) => `<button class="link" data-action="know-kana" data-script="${script}">I already know ${script}</button>`;
 
+/** Anki cards past the goal. */
+export const plusCards = (extra) => `<span class="plus">+${num(extra)}</span>`;
+
 export const progressBar = (percent, look = "") => `<div class="progress ${look}"><span style="width:${percent}%"></span></div>`;
 
 export const outsideLink = (url, text, look = "") =>

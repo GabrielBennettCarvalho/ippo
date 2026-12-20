@@ -1,5 +1,5 @@
 // Two kinds of progress:
-// - Level: effort. Every minute of a finished step is 1 EXP, so any session moves it.
+// - Level: effort. Every minute of a finished step is 1 EXP, so any session moves it. Anki cards past the goal add to it.
 // - Chapter: skill. Reaching the next one takes words, grammar and days, not time.
 
 export const CHAPTERS = [
@@ -74,6 +74,10 @@ export const totalExp = (days) =>
 
 export const QUESTIONS = 3;
 const DAYS_TO_LEARN = 2;
+const ROUNDS = [7, 30]; // days until a learned lesson is asked about again, each counted from the time before
+
+/** From one day to another, both as "2026-12-18". */
+export const daysFrom = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 /** The two lessons that are tested on the kana themselves: "hiragana" or "katakana". */
 export const kanaOf = ({ title }) => ({ Hiragana: "hiragana", Katakana: "katakana" })[title] ?? null;
@@ -91,9 +95,35 @@ export function lessonStatus(lesson, isRead, passed = []) {
   return hasTest(lesson) ? "read" : "learned";
 }
 
-/** Read lessons still to be learned, oldest first, leaving out any passed today or known already. */
-export const lessonsToCheck = (lessons, readCount, checks, today, already = []) =>
-  lessons.flatMap((l, i) => (!already.includes(i) && ["read", "passed"].includes(lessonStatus(l, i < readCount, checks[i])) && !checks[i]?.includes(today) ? [i] : []));
+/** Whether a learned lesson is up for another round. Tests taken in between don't put it off. */
+function isRoundDue(passed, today) {
+  let last = passed[DAYS_TO_LEARN - 1];
+  for (const wait of ROUNDS) {
+    const next = passed.find((day) => daysFrom(last, day) >= wait);
+    if (!next) return daysFrom(last, today) >= wait;
+    last = next;
+  }
+  return false;
+}
+
+/** Only the first test of a lesson counts on any day. */
+export const wasTested = (state, i, date) => Boolean(state.checks[i]?.includes(date)) || state.missed?.[i]?.on === date;
+
+/**
+ * Lessons whose test is due: read ones still to be learned, oldest first, then learned ones whose turn has come
+ * round again or that went wrong last time. readCount: how many are read.
+ */
+export function lessonsToCheck(state, lessons, today, readCount = state.grammarIndex) {
+  const due = { learning: [], learned: [] };
+  lessons.forEach((lesson, i) => {
+    const passed = state.checks[i] ?? [];
+    const status = lessonStatus(lesson, i < readCount, passed);
+    if (status === "new" || !hasTest(lesson) || state.already?.includes(i) || wasTested(state, i, today)) return;
+    if (status !== "learned") due.learning.push(i);
+    else if (state.missed?.[i] || isRoundDue(passed, today)) due.learned.push(i);
+  });
+  return [...due.learning, ...due.learned];
+}
 
 /* ---------- where you stand, from the saved state ---------- */
 

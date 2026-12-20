@@ -67,6 +67,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font: 600 12px/1.6 var(--jp); letter-spacing: .04em;
   color: var(--shu); background: color-mix(in srgb, var(--shu) 12%, transparent);
 }
+.plus { display: inline-block; margin-left: 8px; color: var(--shu); font: 700 22px/1 var(--serif); animation: plus .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes plus { from { transform: scale(1.7) rotate(-8deg); opacity: 0; } }
 .tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); font-family: var(--sans); }
 .ep {
   font: 600 13px/1 var(--serif); letter-spacing: .12em; color: var(--shu);

@@ -1,7 +1,7 @@
 import { episodeNow } from "../../core/progress.js";
 import { RECIPES, STEPS, activeStep, elapsed, isOver } from "../../core/session.js";
-import { episodeTag } from "../components.js";
-import { clock, esc } from "../html.js";
+import { episodeTag, plusCards } from "../components.js";
+import { clock, esc, num } from "../html.js";
 import { STEP_BODIES } from "../steps.js";
 import { homeView } from "./home.js";
 
@@ -36,7 +36,7 @@ export function sessionView(store) {
             <div class="step-head">
               <span class="num">${step.status === "done" ? "✓" : step.status === "skipped" ? "–" : i + 1}</span>
               <span class="t">${esc(info.title)}</span>
-              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `<span class="m">${step.minutes} min</span>`}
+              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `${step.extra ? plusCards(step.extra) : ""}<span class="m">${step.cards ? `${num(step.cards)} cards` : `${step.minutes} min`}</span>`}
             </div>
             ${isActive ? `<div class="step-body">${timerRow(step)}${STEP_BODIES[step.id](store)}</div>` : ""}
           </li>`;

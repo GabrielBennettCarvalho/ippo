@@ -14,6 +14,7 @@ export const DEFAULTS = {
   grammarIndex: 0, // lessons finished, so also the lesson you're on
   grammarPart: 0, // bookmark inside that lesson
   checks: {}, // lesson number → the days its questions went well
+  missed: {}, // lesson number → { on, asks }: the day its last test went wrong, and what was asked then
   already: [], // lessons you said you know: hiragana and katakana
   known: 0, // cards you know well in the deck, as of the last time Anki was open
   knownOn: {}, // "2026-12-18": how many that were, to see your pace
@@ -21,7 +22,7 @@ export const DEFAULTS = {
   reached: [], // milestones celebrated; null in a save from before there were any
   saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
   lookedUp: false,
-  days: {}, // "2026-12-18": { sessions: [{ length, timed, exp }], notes: [] }
+  days: {}, // "2026-12-18": { sessions: [{ length, timed, exp, cards }], notes: [] }; cards: reviews that day so far, if Anki could say
   current: null, // the session in progress
   today: null, // today's list and its clock, once you've done something (see core/today.js)
 };

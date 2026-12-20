@@ -41,7 +41,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
 
   /** A part you've read only counts at the bookmark, so leafing through old lessons doesn't. */
   const isNew = ({ lesson, part }) => lesson === state.grammarIndex && part === state.grammarPart;
-  const isDue = (lesson) => lessonsToCheck(LESSONS, lesson + 1, state.checks, dateKey(now()), state.already).includes(lesson);
+  const isDue = (lesson) => lessonsToCheck(state, LESSONS, dateKey(now()), lesson + 1).includes(lesson);
 
   function turnPage(by) {
     const read = here();
@@ -52,7 +52,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
     if (fresh) today.did("read", read);
   }
 
-  /** After a lesson comes its test. The last part only counts as read once that went well. */
+  /** After a lesson comes its test. The last part only counts as read once that's taken. */
   async function finishLesson(place, read) {
     const { lesson } = place;
     const session = ui.view === "session" ? state.current : null;
@@ -78,7 +78,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
   /** A new test, or null when the lesson doesn't load. read: whether you come from reading it. */
   const checkFor = (lesson, read = false) =>
     loadLesson(lesson).then(
-      ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state.checks[lesson]), read }),
+      ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state, dateKey(now())), read }),
       () => null,
     );
 
@@ -98,7 +98,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
   async function start() {
     const session = state.current;
     if (session.toCheck) return; // already under way before a reload
-    const line = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, session.date, state.already).slice(0, REVIEWS_PER_SESSION);
+    const line = lessonsToCheck(state, LESSONS, session.date).slice(0, REVIEWS_PER_SESSION);
     update(() => (session.toCheck = line));
     const next = await nextCheck(line);
     if (state.current !== session) return; // the session ended meanwhile
@@ -117,8 +117,8 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
       if (recordCheck(state, check, holder.date, LESSONS)) (holder.learned ||= []).push(check.lesson);
       ui.scroll = "quiz";
     });
-    if (!isOver(check) || check.missed) return;
-    today.did("check", { lesson: check.lesson });
+    if (!isOver(check)) return;
+    today.did(check.practice ? "practice" : "check", { lesson: check.lesson }); // a test is done for the day, well or not
   }
 
   /** Away from a test: on with the session, or to where you want. */

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeStep, deservesStamp, elapsed, isOver, newSession, restoreSession, stampSession, startClock, stepsOf, stopClock } from "../../public/js/core/session.js";
+import { activeStep, deservesStamp, elapsed, extraCards, isOver, newSession, restoreSession, stampSession, startClock, stepsOf, stopClock } from "../../public/js/core/session.js";
 
 const DAY = "2026-12-18";
 const state = (current) => ({ days: {}, checks: {}, known: 0, grammarIndex: 0, chapter: 0, current });
@@ -44,6 +44,22 @@ test("finished steps earn their minutes, skipped ones don't", () => {
   const told = stampSession(s, []);
   assert.deepEqual(s.days[DAY].sessions, [{ length: 30, timed: 0, exp: 20 }]);
   assert.deepEqual([told.exp, told.firstToday, told.episode, s.current], [20, true, 1, null]);
+});
+
+test("cards past the goal earn EXP, and a later session that day doesn't count them again", () => {
+  const settings = { targets: { 10: 30, 30: 60 } };
+  const finish = (s, reviewed) => {
+    const [anki] = s.current.steps;
+    Object.assign(anki, { status: "done", cards: reviewed, extra: extraCards(s, s.current, reviewed) });
+    return stampSession(s, []);
+  };
+  const s = { ...state(newSession(10, DAY, false)), settings };
+  assert.equal(extraCards(s, s.current, 30), 0);
+  const told = finish(s, 120);
+  assert.deepEqual([told.cards, told.extra, told.exp], [120, 90, 10 + 23]);
+  assert.deepEqual(s.days[DAY].sessions, [{ length: 10, timed: 0, exp: 33, cards: 120 }]);
+  s.current = newSession(30, DAY, false);
+  assert.deepEqual([extraCards(s, s.current, 120), extraCards(s, s.current, 130)], [0, 10]);
 });
 
 test("skipping everything earns no stamp", () => {

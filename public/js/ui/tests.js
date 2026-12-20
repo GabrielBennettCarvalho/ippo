@@ -17,9 +17,9 @@ export function testRow(state, i, more = "") {
     <button class="btn ghost sm" data-action="ask" data-i="${i}" aria-label="Take the test on ${esc(LESSONS[i].title)}">Take test</button></li>`;
 }
 
-/** On the main page: the tests of what you've read that are still open today. */
+/** On the main page: the tests due today. */
 export function openTests({ state }, date) {
-  const open = lessonsToCheck(LESSONS, state.grammarIndex, state.checks, date, state.already);
+  const open = lessonsToCheck(state, LESSONS, date);
   return `
     <section class="open-tests">
       <header><h2>Tests</h2><button class="link" data-action="nav" data-to="tests">All tests</button></header>
