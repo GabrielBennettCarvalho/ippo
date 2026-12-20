@@ -1,8 +1,9 @@
 // ippo's own data files: the grammar guide and the dictionary.
 import { buildDictionary } from "../core/japanese/dictionary.js";
 
+// Relative to the page, because GitHub Pages serves ippo from /ippo/ and not from the root.
 const read = (path) =>
-  fetch(`/data/${path}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: ${r.status}`))));
+  fetch(`data/${path}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path}: ${r.status}`))));
 
 /** Loads each thing once. A failure is forgotten, so the next call tries again. */
 function once(load) {

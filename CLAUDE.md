@@ -47,6 +47,7 @@ public/
       views/      one file per screen
 test/             mirrors public/js/
 tools/            build_guide.py, build_dict.py
+.github/workflows/pages.yml   tests, then puts public/ on GitHub Pages
 ```
 
 ## Dependencies point inward

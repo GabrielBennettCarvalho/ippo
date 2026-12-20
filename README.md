@@ -21,7 +21,16 @@ What else it does:
 - You earn levels for time, and clear the chapters of a roadmap with words, grammar and days. There are
   milestones on the way, and after a week of use ippo estimates when you'll reach them at your own pace.
 
-## Running it
+## Using it online
+
+ippo is at <https://gabrielbennettcarvalho.github.io/ippo/>. For the cards, do step 1 below and have Anki
+running on the same computer. The browser may ask if the page can reach your local network, and Anki asks if
+it may connect. Say yes to both. If the dot next to "Anki" stays red, see the note under the steps, with
+`"https://gabrielbennettcarvalho.github.io"` as the address.
+
+Every push to `main` that passes the tests is published by `.github/workflows/pages.yml`.
+
+## Running it on your computer
 
 You need [Node.js](https://nodejs.org) and Anki.
 
@@ -38,7 +47,8 @@ You need [Node.js](https://nodejs.org) and Anki.
 If Anki doesn't ask and the dot next to "Anki" stays red, open Tools → Add-ons → AnkiConnect → Config,
 add `"http://localhost:4321"` to `webCorsOriginList` and restart Anki.
 
-Your progress is saved in the browser, so clearing the browser's data for this page deletes it.
+Your progress is saved in the browser, so clearing the browser's data for this page deletes it. The online
+page and the one on your computer each keep their own.
 
 If you're coming back to a lot of overdue cards, turn on FSRS in the deck's options in Anki. It handles
 them better than the old scheduler.

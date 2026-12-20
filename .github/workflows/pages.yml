@@ -1,0 +1,38 @@
+# Puts public/ online at https://gabrielbennettcarvalho.github.io/ippo/ after every push to main,
+# if the tests pass. There's nothing to build.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and let a running one finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: publish
+        uses: actions/deploy-pages@v5

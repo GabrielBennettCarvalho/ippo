@@ -41,6 +41,11 @@ test("no import cycles", () => {
   for (const file of files) visit(file, []);
 });
 
+test("addresses don't start at the root, since GitHub Pages serves ippo from /ippo/", () => {
+  for (const file of files) assert.doesNotMatch(code(file), /["'`(]\/(data|js|css)\//, file);
+  assert.doesNotMatch(readFileSync(join(publicDir, "index.html"), "utf8"), /(src|href)="\//);
+});
+
 test("main.js is the only file outside the layers", () => {
   assert.deepEqual(files.filter((f) => layerOf(f) === "top"), ["js/main.js"]);
 });
