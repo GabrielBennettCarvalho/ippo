@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LESSONS } from "../../web/data/guide/index.js";
-import { choose, isOver, newCheck, nextQuestion, recordCheck, withoutOldCheck } from "../../web/js/domain/check.js";
+import { choose, isOver, newCheck, nextQuestion, questionCount, recordCheck, withoutOldCheck } from "../../web/js/domain/check.js";
 import { choices } from "../../web/js/domain/choices.js";
 import { kanaSound } from "../../web/js/domain/japanese/romaji.js";
 
@@ -23,7 +23,7 @@ const take = (state, date, wrong = 0) => {
 };
 const pass = (...about) => take(...about).learned;
 
-test("until you pass once you pick from three, after that you say five", () => {
+test("until you pass once you pick from three, after that you say it", () => {
   const { questions } = newCheck(0, lesson, examples, fresh(), DAY);
   assert.equal(questions.length, 3);
   for (const { ask, options, right } of questions) {
@@ -33,7 +33,7 @@ test("until you pass once you pick from three, after that you say five", () => {
     assert.equal(options.filter((o) => examples.some(([ja, en]) => ja === o && en === ask)).length, 1);
   }
   const say = newCheck(0, lesson, examples, fresh({ checks: { 0: ["2026-12-17"] } }), DAY).questions;
-  assert.equal(say.length, 5);
+  assert.equal(say.length, 3);
   assert.ok(say.every((q) => q.answer && !q.options));
 });
 
@@ -113,4 +113,14 @@ test("a test begun with an older version is dropped", () => {
   assert.equal(withoutOldCheck({ check: { questions: [["猫だ。", "It's a cat."]] } }).check, null);
   const counted = { questions: [{ ask: "It's a cat.", answer: "猫だ。" }], at: 0, missed: 1 }; // the one after only counted misses
   assert.equal(withoutOldCheck({ check: counted }).check.missed.length, 1);
+});
+
+test("a test asks about every part of its lesson, and longer lessons ask more", () => {
+  const from = (...counts) => counts.flatMap((n, part) => Array.from({ length: n }, (_, i) => [`${part}と${i}だ。`, `Is ${part}, ${i}.`, null, part]));
+  assert.deepEqual([from(6), from(4, 4), from(14, 7, 2), from(3, 3, 9, 2, 6, 4, 5, 5)].map(questionCount), [3, 4, 6, 8]);
+  for (const checks of [{}, { 0: ["2026-12-17"] }]) {
+    const { questions } = newCheck(0, lesson, from(14, 7, 2), fresh({ checks }), DAY);
+    const parts = questions.map((q) => q.ask.match(/\d+/)[0]).sort();
+    assert.deepEqual(parts, ["0", "0", "1", "1", "2", "2"]);
+  }
 });

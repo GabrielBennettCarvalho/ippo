@@ -72,7 +72,7 @@ export const totalExp = (days) =>
 
 /* ---------- grammar: read, then learned ---------- */
 
-export const QUESTIONS = 3;
+export const QUESTIONS = 3; // the fewest a test has
 const DAYS_TO_LEARN = 2;
 const ROUNDS = [7, 30]; // days until a learned lesson is asked about again, each counted from the time before
 

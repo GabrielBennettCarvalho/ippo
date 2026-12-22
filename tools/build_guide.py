@@ -227,9 +227,9 @@ def with_lines_before(text):
 
 
 def sentences(parts):
-    """Example sentences good enough to ask about: complete, correct, and not too long. [Japanese, English, lines before if any]"""
+    """Example sentences good enough to ask about: complete, correct, and not too long. [Japanese, English, lines before or None, part]"""
     out, seen = [], set()
-    for ja, en, before in (line for part in parts for line in with_lines_before(part["html"])):
+    for part, ja, en, before in ((i, *line) for i, part in enumerate(parts) for line in with_lines_before(part["html"])):
         bare, english = bare_text(ja), bare_text(en)
         usable = (
             5 <= len(bare) <= 32
@@ -242,7 +242,7 @@ def sentences(parts):
         )
         if usable and bare not in seen:
             seen.add(bare)
-            out.append([ja.strip(), english, *([before] if before else [])])
+            out.append([ja.strip(), english, before or None, part])
     return out
 
 

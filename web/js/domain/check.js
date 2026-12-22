@@ -8,12 +8,30 @@ import { QUESTIONS, isLearned, kanaOf, wasTested } from "./progress.js";
 import { shuffle } from "./random.js";
 
 const KANA_QUESTIONS = 8;
-const SAY_QUESTIONS = 5;
+const PER_PART = 2;
+const ENOUGH = 6; // more only when the lesson has more parts than this
 
-/** A few at random, the ones missed last time among them. askOf: what the question shows for one. */
-function pickSome(all, count, missed, askOf) {
-  const isMissed = (x) => missed.includes(askOf(x));
-  return shuffle(shuffle(all).sort((a, b) => isMissed(b) - isMissed(a)).slice(0, count));
+/**
+ * A few at random, the ones missed last time among them, the rest spread evenly over the lesson's parts.
+ * askOf: what the question shows for one. partOf: the part it comes from.
+ */
+function pickSome(all, count, missed, askOf, partOf = () => 0) {
+  const left = shuffle(all);
+  const picked = [];
+  const turn = (x) => (missed.includes(askOf(x)) ? -1 : picked.filter((p) => partOf(p) === partOf(x)).length);
+  while (picked.length < count && left.length) {
+    const next = left.reduce((a, b) => (turn(b) < turn(a) ? b : a));
+    picked.push(...left.splice(left.indexOf(next), 1));
+  }
+  return shuffle(picked);
+}
+
+const partOf = ([, , , part]) => part;
+
+/** Longer lessons ask more, and always something from every part that has sentences. */
+export function questionCount(examples) {
+  const parts = new Set(examples.map(partOf)).size;
+  return Math.max(QUESTIONS, parts, Math.min(ENOUGH, parts * PER_PART));
 }
 
 /** "Which sound is ぬ?" */
@@ -38,16 +56,14 @@ const toPick = (examples) => ([ja, en, before]) => {
 };
 const toSay = ([ja, en, before]) => ({ ask: en, before, answer: ja });
 
-/** lesson: its entry in the lesson list. examples: its sentences, [Japanese, English, lines before]. A second test on a day is practice. */
+/** lesson: its entry in the lesson list. examples: its sentences, [Japanese, English, lines before or null, part]. A second test on a day is practice. */
 export function newCheck(number, lesson, examples, state, date) {
   const practice = wasTested(state, number, date);
   const missed = practice ? [] : (state.missed?.[number]?.asks ?? []);
   const script = kanaOf(lesson);
   const english = ([, en]) => en;
   const sentences = () =>
-    state.checks[number]?.length
-      ? pickSome(examples, SAY_QUESTIONS, missed, english).map(toSay)
-      : pickSome(examples, QUESTIONS, missed, english).map(toPick(examples));
+    pickSome(examples, questionCount(examples), missed, english, partOf).map(state.checks[number]?.length ? toSay : toPick(examples));
   return { lesson: number, questions: script ? kanaQuestions(script, missed) : sentences(), at: 0, shown: false, picked: null, missed: [], practice };
 }
 

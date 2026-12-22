@@ -19,8 +19,8 @@ export function optionList(action, { options, right }, picked) {
 }
 
 /** What a reply answers. */
-const linesBefore = (lines = []) =>
-  lines.length ? `<div class="before">${lines.map(([ja, en]) => `<p><span class="jp">「${esc(ja)}」</span><small>${esc(en)}</small></p>`).join("")}</div>` : "";
+const linesBefore = (lines) =>
+  lines?.length ? `<div class="before">${lines.map(([ja, en]) => `<p><span class="jp">「${esc(ja)}」</span><small>${esc(en)}</small></p>`).join("")}</div>` : "";
 
 const nameOf = ({ practice }) => (practice ? "Practice" : "Test");
 
