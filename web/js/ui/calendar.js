@@ -24,7 +24,11 @@ export function calendar({ state }) {
     minutes += total;
     const size = !total ? "" : total >= 60 ? "l3" : total >= 30 ? "l2" : "l1";
     const today = d === now.getDate();
-    cells.push(`<span class="${size}" title="${key}${total ? `, ${total} min` : ""}" ${today ? 'aria-current="date"' : ""}>${size ? STAMP : d}${today ? CIRCLE : ""}</span>`);
+    const label = total ? `${key}, ${total} min` : key;
+    const current = today ? 'aria-current="date"' : "";
+    const content = size ? STAMP : d;
+    const circle = today ? CIRCLE : "";
+    cells.push(`<span class="${size}" title="${label}" ${current}>${content}${circle}</span>`);
   }
   while (cells.length % 7) cells.push("<span></span>");
   return `

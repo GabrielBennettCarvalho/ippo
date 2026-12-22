@@ -2,7 +2,7 @@
 import { LESSONS } from "../../data/guide/index.js";
 import { extraCards } from "../domain/session.js";
 import { button, outsideLink, plusCards, progressBar } from "./components.js";
-import { esc, num } from "./html.js";
+import { num } from "./html.js";
 import { quiz } from "./quiz.js";
 import { reader } from "./reader.js";
 import { speakCard } from "./speaking.js";

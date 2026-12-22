@@ -1,11 +1,9 @@
 // Going through a study session.
 import { LESSONS } from "../../data/guide/index.js";
-import { activeStep, dateKey, deservesStamp, extraCards, newSession, stampSession, startClock, stopClock } from "../domain/session.js";
+import { SAVE_CLOCK_EVERY, activeStep, deservesStamp, extraCards, newSession, stampSession, startClock, stopClock } from "../domain/session.js";
 import { ankiToday } from "./today.js";
 
-const SAVE_CLOCK_EVERY = 10_000; // ms
-
-export function createSession({ state, ui, now, update, record }, { anki, grammar, speaking, today, go }) {
+export function createSession({ state, ui, now, date, update, record }, { anki, grammar, speaking, today, go }) {
   // What each kind of step does when it begins and when it's finished.
   // result: what to remember of it once it's done.
   // byHand: only you know it's done, so finishing it here also ticks it off today's list.
@@ -43,7 +41,7 @@ export function createSession({ state, ui, now, update, record }, { anki, gramma
     start(length) {
       today.pause(); // the session has its own clock
       update(() => {
-        state.current = newSession(length, dateKey(now()), state.settings.kanaMode);
+        state.current = newSession(length, date(), state.settings.kanaMode);
         ui.speaking = null;
       });
       go("session");

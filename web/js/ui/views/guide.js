@@ -1,10 +1,9 @@
 import { LESSONS } from "../../../data/guide/index.js";
 import { readingAt } from "../../app/grammar.js";
-import { learnedCount, statusOf } from "../../domain/progress.js";
+import { isLearned, learnedCount, statusOf } from "../../domain/progress.js";
 import { esc } from "../html.js";
 import { reader } from "../reader.js";
 import { statusMark } from "../tests.js";
-
 
 function lessonList(store) {
   const { state, ui } = store;
@@ -22,7 +21,7 @@ function lessonList(store) {
       <div>${sections
         .map((name) => {
           const own = LESSONS.flatMap((l, i) => (l.chapter === name ? [i] : []));
-          const done = own.filter((i) => statusOf(state, LESSONS, i) === "learned").length;
+          const done = own.filter((i) => isLearned(state, LESSONS, i)).length;
           return `
             <details name="section" data-section="${esc(name)}" ${name === open ? "open" : ""}>
               <summary>${esc(name)} <span class="muted">${done}/${own.length}</span></summary>

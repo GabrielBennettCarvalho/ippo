@@ -38,6 +38,10 @@ test("every change is saved, and several in one turn are drawn once", async () =
   assert.deepEqual([storage.saved.known, storage.saved.lookedUp, drawings], [2, true, 1]);
 });
 
+test("knows today's date as it's saved", () => {
+  assert.equal(createStore(memory({}), now).date(), "2026-12-18");
+});
+
 test("picks up what another tab saved", () => {
   const storage = memory({});
   const store = createStore(storage, now);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bookmark, moveBookmark, opening, settle } from "../../web/js/domain/reading.js";
+import { bookmark, isAtBookmark, moveBookmark, opening, settle } from "../../web/js/domain/reading.js";
 
 const lessons = [{ parts: 2 }, { parts: 3 }];
 const at = (grammarIndex, grammarPart) => ({ grammarIndex, grammarPart });
@@ -17,6 +17,11 @@ test("rereading an old lesson leaves the bookmark alone", () => {
   moveBookmark(state, { lesson: 0, part: 2 }, lessons);
   assert.deepEqual(state, at(1, 1));
   assert.deepEqual([opening(state, 0).part, opening(state, 1).part], [0, 1]);
+});
+
+test("only the part you're up to is at the bookmark", () => {
+  const places = [{ lesson: 1, part: 1 }, { lesson: 1, part: 0 }, { lesson: 0, part: 1 }];
+  assert.deepEqual(places.map((place) => isAtBookmark(at(1, 1), place)), [true, false, false]);
 });
 
 test("after the last lesson there is still something to show", () => {

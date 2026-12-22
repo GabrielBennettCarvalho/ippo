@@ -3,8 +3,7 @@ import { LESSONS } from "../../data/guide/index.js";
 import { choose, isOver, newCheck, nextQuestion, recordCheck } from "../domain/check.js";
 import { withoutCelebrating } from "../domain/milestones.js";
 import { kanaOf, lessonsToCheck } from "../domain/progress.js";
-import { bookmark, isPastEnd, moveBookmark, opening, settle, skipKnown } from "../domain/reading.js";
-import { dateKey } from "../domain/session.js";
+import { bookmark, isAtBookmark, isPastEnd, moveBookmark, opening, settle, skipKnown } from "../domain/reading.js";
 
 const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
 
@@ -12,7 +11,7 @@ const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's readi
 export const readingAt = ({ state, ui }) => (ui.view === "guide" && ui.guide ? ui.guide : bookmark(state, LESSONS));
 
 /** loadLesson: from io/data.js. finishStep: ends the session's grammar step. today: app/today.js. */
-export function createGrammar({ state, ui, now, update }, { loadLesson, finishStep, today, go }) {
+export function createGrammar({ state, ui, date, update }, { loadLesson, finishStep, today, go }) {
   const here = () => readingAt({ state, ui });
 
   async function load(lesson) {
@@ -39,14 +38,13 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
     });
   }
 
-  /** A part you've read only counts at the bookmark, so leafing through old lessons doesn't. */
-  const isNew = ({ lesson, part }) => lesson === state.grammarIndex && part === state.grammarPart;
-  const isDue = (lesson) => lessonsToCheck(state, LESSONS, dateKey(now()), lesson + 1).includes(lesson);
+  const isDue = (lesson) => lessonsToCheck(state, LESSONS, date(), lesson + 1).includes(lesson);
 
   function turnPage(by) {
     const read = here();
     const place = { lesson: read.lesson, part: read.part + by };
-    const fresh = by > 0 && isNew(read);
+    // A part you've read only counts at the bookmark, so leafing through old lessons doesn't.
+    const fresh = by > 0 && isAtBookmark(state, read);
     if (isPastEnd(place, LESSONS)) return finishLesson(place, fresh ? read : null);
     turnTo(place);
     if (fresh) today.did("read", read);
@@ -78,7 +76,7 @@ export function createGrammar({ state, ui, now, update }, { loadLesson, finishSt
   /** A new test, or null when the lesson doesn't load. read: whether you come from reading it. */
   const checkFor = (lesson, read = false) =>
     loadLesson(lesson).then(
-      ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state, dateKey(now())), read }),
+      ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state, date()), read }),
       () => null,
     );
 

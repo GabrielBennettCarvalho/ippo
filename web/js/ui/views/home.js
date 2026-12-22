@@ -2,7 +2,7 @@ import { LESSONS } from "../../../data/guide/index.js";
 import { todaysRun } from "../../app/today.js";
 import { dateParts } from "../../domain/japanese/dates.js";
 import { nextMilestone } from "../../domain/milestones.js";
-import { CHAPTERS, chapterNow, cleared, episodeNow, goalsOf, isStamped, levelFor, standing, totalExp } from "../../domain/progress.js";
+import { CHAPTERS, chapterNow, cleared, episodeNow, goalsOf, isStamped, levelFor, placeOnRoad, standing, totalExp } from "../../domain/progress.js";
 import { LENGTHS, RECIPES, STEPS, activeStep, dateKey, stepsOf } from "../../domain/session.js";
 import { calendar } from "../calendar.js";
 import { button, chapterName, datePart, stone } from "../components.js";
@@ -35,9 +35,10 @@ function resumeCard({ state }) {
 
 const lengths = ({ state }) => `
   <div class="lengths"><span class="muted">Or a set time</span>
-    ${LENGTHS.map(
-      (n) => `<button class="btn ghost" data-action="start" data-length="${n}" title="${RECIPES[n].name}: ${stepsOf(n, state.settings.kanaMode).map(([id]) => STEPS[id].title).join(", ")}">${n} min</button>`,
-    ).join("")}
+    ${LENGTHS.map((n) => {
+      const steps = stepsOf(n, state.settings.kanaMode).map(([id]) => STEPS[id].title);
+      return `<button class="btn ghost" data-action="start" data-length="${n}" title="${RECIPES[n].name}: ${steps.join(", ")}">${n} min</button>`;
+    }).join("")}
   </div>`;
 
 const UNITS = { words: "word", lessons: "lesson", days: "day" };
@@ -46,7 +47,8 @@ function milestone({ state }, date) {
   const next = nextMilestone(state, LESSONS, date);
   if (!next) return "";
   const toGo = next.goals.map(({ kind, now, need }) => `${num(need - now)} ${UNITS[kind]}${need - now === 1 ? "" : "s"}`).join(", ");
-  return `<p class="next-stop">Next milestone: <b>${next.name}</b>. <span class="muted">${toGo} to go${next.left === null ? "" : `, ${aboutDays(next.left)} at your pace`}.</span></p>`;
+  const pace = next.left === null ? "" : `, ${aboutDays(next.left)} at your pace`;
+  return `<p class="next-stop">Next milestone: <b>${next.name}</b>. <span class="muted">${toGo} to go${pace}.</span></p>`;
 }
 
 /** The road in one line: where you are, what comes next and what this chapter still takes. */
@@ -62,7 +64,7 @@ function smallRoad(store, date) {
         <button class="link" data-action="nav" data-to="roadmap">Whole roadmap</button></header>
       ${milestone(store, date)}
       <ol>${CHAPTERS.map((c, i) => {
-        const where = i < done ? "past" : i === done ? "now" : "ahead";
+        const where = placeOnRoad(i, done);
         return `<li class="${where}">${stone(i, where)}<p>${chapterName(c)} ${c.name}</p>${where === "now" ? `<small>${goals.join("<br>")}</small>` : ""}</li>`;
       }).join("")}</ol>
     </section>`;

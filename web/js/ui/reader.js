@@ -3,6 +3,7 @@ import { LESSONS } from "../../data/guide/index.js";
 import { readingAt } from "../app/grammar.js";
 import { hasTest, kanaOf } from "../domain/progress.js";
 import { todaysRun } from "../app/today.js";
+import { isAtBookmark } from "../domain/reading.js";
 import { dateKey } from "../domain/session.js";
 import { hasOpen } from "../domain/today.js";
 import { button, knowsKana, outsideLink } from "./components.js";
@@ -14,11 +15,14 @@ export function reader(store) {
   const { chapter, title, parts } = LESSONS[lesson];
   const inSession = ui.view === "session";
   // This is the part today's plan asks for. A lesson's last part goes on to the test instead.
-  const onList = !inSession && part + 1 < parts && lesson === state.grammarIndex && part === state.grammarPart && hasOpen(todaysRun(store, dateKey(new Date())), "read");
+  const isPlanned = part + 1 < parts && isAtBookmark(state, { lesson, part });
+  const onList = !inSession && isPlanned && hasOpen(todaysRun(store, dateKey(new Date())), "read");
   const data = ui.lessons[lesson];
+  const takeTest = `<button class="link" data-action="ask" data-i="${lesson}">Take the test</button>`;
+  const pips = Array.from({ length: parts }, (_, i) => `<i class="${i <= part ? "on" : ""}"></i>`).join("");
   const head = `
-    <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong>${!inSession && hasTest(LESSONS[lesson]) ? `<button class="link" data-action="ask" data-i="${lesson}">Take the test</button>` : ""}</p>
-    <div class="pips" role="img" aria-label="Part ${part + 1} of ${parts}">${Array.from({ length: parts }, (_, i) => `<i class="${i <= part ? "on" : ""}"></i>`).join("")}</div>`;
+    <p class="lesson"><span class="muted">${esc(chapter)} · ${lesson + 1}/${LESSONS.length}</span><strong>${esc(title)}</strong>${!inSession && hasTest(LESSONS[lesson]) ? takeTest : ""}</p>
+    <div class="pips" role="img" aria-label="Part ${part + 1} of ${parts}">${pips}</div>`;
   if (!data) return `<article class="reader">${head}<p class="muted">…</p></article>`;
   if (data === "failed")
     return `<article class="reader">${head}<p>The lesson didn't load. Is ippo still running?</p>

@@ -31,12 +31,16 @@ export function sessionView(store) {
         .map((step, i) => {
           const info = STEPS[step.id];
           const isActive = step === active;
+          const amount = step.cards ? `${num(step.cards)} cards` : `${step.minutes} min`;
+          const aside = isActive
+            ? `<button class="link skip" data-action="skip">Skip</button>`
+            : `${step.extra ? plusCards(step.extra) : ""}<span class="m">${amount}</span>`;
           return `
           <li class="step step-${step.id} ${step.status} ${isActive ? "active" : ""}">
             <div class="step-head">
               <span class="num">${step.status === "done" ? "✓" : step.status === "skipped" ? "–" : i + 1}</span>
               <span class="t">${esc(info.title)}</span>
-              ${isActive ? `<button class="link skip" data-action="skip">Skip</button>` : `${step.extra ? plusCards(step.extra) : ""}<span class="m">${step.cards ? `${num(step.cards)} cards` : `${step.minutes} min`}</span>`}
+              ${aside}
             </div>
             ${isActive ? `<div class="step-body">${timerRow(step)}${STEP_BODIES[step.id](store)}</div>` : ""}
           </li>`;

@@ -138,7 +138,8 @@ export const episodeNow = (days, today) => episodes(days) + (isStamped(days, tod
 
 export const statusOf = (state, lessons, i) =>
   state.already?.includes(i) ? "learned" : lessonStatus(lessons[i], i < state.grammarIndex, state.checks[i]);
-export const learnedCount = (state, lessons) => lessons.filter((_, i) => statusOf(state, lessons, i) === "learned").length;
+export const isLearned = (state, lessons, i) => statusOf(state, lessons, i) === "learned";
+export const learnedCount = (state, lessons) => lessons.filter((_, i) => isLearned(state, lessons, i)).length;
 
 export const standing = (state, lessons) => ({
   words: state.known,
@@ -148,4 +149,7 @@ export const standing = (state, lessons) => ({
 
 /** How many chapters are behind you. state.chapter remembers, so it never goes back down. */
 export const cleared = (state, lessons) => Math.max(state.chapter, chaptersCleared(standing(state, lessons)));
+/** Where a chapter lies on the road. clearedCount: how many are behind you. */
+export const placeOnRoad = (chapter, clearedCount) =>
+  chapter < clearedCount ? "past" : chapter === clearedCount ? "now" : "ahead";
 export const chapterNow = (state, lessons) => Math.min(cleared(state, lessons), CHAPTERS.length - 1);

@@ -13,6 +13,7 @@ export function settingsView({ state, ui }) {
           .map((d) => `<option ${d === s.deck ? "selected" : ""}>${esc(d)}</option>`)
           .join("")}</select>`
       : `<span class="muted">Open Anki first. <button class="link" data-action="retry-anki">Retry</button></span>`;
+  const knows = (script) => state.already.some((i) => kanaOf(LESSONS[i]) === script);
   return `
     <section class="hello"><h1>Settings</h1></section>
     <section class="settings">
@@ -36,7 +37,7 @@ export function settingsView({ state, ui }) {
       <div class="group">
         <h2>Kana</h2>
         ${["hiragana", "katakana"]
-          .map((script) => `<label class="check"><input type="checkbox" name="${script}" ${state.already.some((i) => kanaOf(LESSONS[i]) === script) ? "checked" : ""}> I already know ${script}</label>`)
+          .map((script) => `<label class="check"><input type="checkbox" name="${script}" ${knows(script) ? "checked" : ""}> I already know ${script}</label>`)
           .join("")}
         <label class="check"><input type="checkbox" name="kanaMode" ${s.kanaMode ? "checked" : ""}> Drill kana instead of grammar</label>
         <label class="check"><input type="checkbox" name="romaji" ${s.romaji ? "checked" : ""}> Show romaji under readings</label>

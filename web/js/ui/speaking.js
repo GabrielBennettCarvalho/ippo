@@ -7,10 +7,12 @@ import { button, textButton } from "./components.js";
 import { esc } from "./html.js";
 import { optionList } from "./quiz.js";
 
-const word = (card, settings) =>
-  card.word
-    ? `<p class="say-word"><b class="jp">${esc(card.word)}</b><span class="jp">${esc(card.reading)}</span>${romajiOf(card, settings) ? `<span class="romaji">${esc(romajiOf(card, settings))}</span>` : ""}<span>${esc(card.meaning)}</span></p>`
-    : "";
+function word(card, settings) {
+  if (!card.word) return "";
+  const latin = romajiOf(card, settings);
+  const romaji = latin ? `<span class="romaji">${esc(latin)}</span>` : "";
+  return `<p class="say-word"><b class="jp">${esc(card.word)}</b><span class="jp">${esc(card.reading)}</span>${romaji}<span>${esc(card.meaning)}</span></p>`;
+}
 
 const verdict = ({ picked, right, options }) =>
   picked === right ? `<p><span class="tag ok">Right</span></p>` : `<p><span class="tag">Not quite</span> You picked “${esc(options[picked])}”</p>`;

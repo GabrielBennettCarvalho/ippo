@@ -21,8 +21,10 @@ export function header(store) {
   const a = ui.anki.status;
   const label = { ok: "Anki connected", checking: "Looking for Anki", offline: "Anki not running", denied: "Anki blocked this page" }[a];
   const dark = themeOf(state.settings) === "dark";
-  const link = (view, name) =>
-    `<button class="link ${ui.view === view ? "on" : ""}" ${ui.view === view ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
+  const link = (view, name) => {
+    const here = ui.view === view;
+    return `<button class="link ${here ? "on" : ""}" ${here ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
+  };
   return `
     <header class="top">
       <button class="brand" data-action="nav" data-to="home" aria-label="ippo, home">

@@ -1,5 +1,5 @@
 // The stops between chapters, which one comes next, and about when you'll get there.
-import { CHAPTERS, chapterNow, daysFrom, episodes, goalsOf, standing, statusOf } from "./progress.js";
+import { CHAPTERS, chapterNow, daysFrom, episodes, goalsOf, isLearned, standing } from "./progress.js";
 
 const words = (need) => ({ kind: "words", need, name: `${need.toLocaleString("en-US")} words you know well` });
 const days = (need) => ({ kind: "days", need, name: `${need} days studied` });
@@ -33,7 +33,7 @@ export const MILESTONES = [
 function reachedOf(state, all, { kind, need }) {
   if (kind === "words") return state.known;
   if (kind === "days") return episodes(state.days);
-  return all.slice(0, need).filter((_, i) => statusOf(state, all, i) === "learned").length;
+  return all.slice(0, need).filter((_, i) => isLearned(state, all, i)).length;
 }
 
 /** A chapter's milestones with how far along each one is. all: the lesson list. */

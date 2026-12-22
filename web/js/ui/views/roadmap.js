@@ -1,15 +1,20 @@
 import { LESSONS } from "../../../data/guide/index.js";
 import { milestonesOf, paceOf, standingStill, timeLeft } from "../../domain/milestones.js";
-import { CHAPTERS, cleared, goalsOf, standing } from "../../domain/progress.js";
+import { CHAPTERS, cleared, goalsOf, placeOnRoad, standing } from "../../domain/progress.js";
 import { dateKey } from "../../domain/session.js";
 import { chapterName, goalRows, stone } from "../components.js";
 import { gloss } from "../gloss.js";
 import { aboutDays, num } from "../html.js";
 import { speakingIn } from "../speaking.js";
 
+function stop({ done, name, now, need, kind }) {
+  const progress = done ? "✓" : `${num(now)} / ${num(need)}${kind === "lessons" ? " lessons" : ""}`;
+  return `<li class="${done ? "met" : ""}"><span>${name}</span><span class="n">${progress}</span></li>`;
+}
+
 const stops = (chapter, state) => `
   <ul class="stops">${milestonesOf(chapter, state, LESSONS)
-    .map((m) => `<li class="${m.done ? "met" : ""}"><span>${m.name}</span><span class="n">${m.done ? "✓" : `${num(m.now)} / ${num(m.need)}${m.kind === "lessons" ? " lessons" : ""}`}</span></li>`)
+    .map(stop)
     .join("")}</ul>`;
 
 const STILL = { words: "no new words you know well", lessons: "no lesson learned", days: "no day studied" };
@@ -31,7 +36,7 @@ export function roadmapView({ state }) {
       ${knowsPace ? "" : `<p class="muted">After a week of use, you'll see here about when you reach each chapter.</p>`}</section>
     <ol class="road">
       ${CHAPTERS.map((c, i) => {
-        const where = i < done ? "past" : i === done ? "now" : "ahead";
+        const where = placeOnRoad(i, done);
         return `
         <li class="${where}">
           ${stone(i, where)}

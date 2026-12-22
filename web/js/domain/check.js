@@ -3,7 +3,8 @@
 // the lines it answers, [Japanese, English], since "Yeah, I am" could be about anything.
 import { choices } from "./choices.js";
 import { kanaSound, KANA } from "./japanese/romaji.js";
-import { QUESTIONS, kanaOf, statusOf, wasTested } from "./progress.js";
+import { withoutTags } from "./markup.js";
+import { QUESTIONS, isLearned, kanaOf, wasTested } from "./progress.js";
 import { shuffle } from "./random.js";
 
 const KANA_QUESTIONS = 8;
@@ -23,7 +24,7 @@ function kanaQuestions(script, missed) {
     .map((kana) => ({ ask: kana, ...choices(kanaSound(kana), sounds) }));
 }
 
-const letters = (html) => new Set(html.replace(/<[^>]+>/g, ""));
+const letters = (html) => new Set(withoutTags(html));
 
 /**
  * "Which one means “It's a cat”?" The wrong answers are the lesson's sentences most like the right one,
@@ -74,11 +75,10 @@ export function recordCheck(state, check, date, lessons) {
     state.missed[lesson] = { on: date, asks: missed };
     return false;
   }
-  const isLearned = () => statusOf(state, lessons, lesson) === "learned";
-  const before = isLearned();
+  const before = isLearned(state, lessons, lesson);
   delete state.missed[lesson];
   (state.checks[lesson] ||= []).push(date);
-  return !before && isLearned();
+  return !before && isLearned(state, lessons, lesson);
 }
 
 /** Drops a check begun with an older version, whose questions looked different. A later one only counted its misses. */

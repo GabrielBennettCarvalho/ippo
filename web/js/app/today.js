@@ -1,9 +1,8 @@
 // Keeps up with today's plan. Nothing has to be started: reading, speaking, tests and Anki all count by themselves.
 import { LESSONS } from "../../data/guide/index.js";
-import { dateKey, stopClock } from "../domain/session.js";
+import { SAVE_CLOCK_EVERY, stopClock } from "../domain/session.js";
 import { activeItem, dropCheck, hasOpen, isEarned, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../domain/today.js";
 
-const SAVE_CLOCK_EVERY = 10_000; // ms
 const NOTICE_EVERY = 5_000; // ms; a moving mouse would otherwise save all the time
 const RETRY_EVERY = 6; // polls; looking for Anki while it's closed
 const WORK = ["guide", "speak", "check"]; // screens where time counts. A session has a clock of its own.
@@ -18,10 +17,11 @@ export function ankiToday({ anki }) {
 /** Today's list as it stands, or as it will be once you begin. */
 export const todaysRun = ({ state, ui }, date) => runOf(state, date) ?? newRun(state, LESSONS, date, ankiToday(ui));
 
-export function createToday({ state, ui, now, update, record }, { anki, go }) {
+export function createToday({ state, ui, now, date, update, record }, { anki, go }) {
   const time = () => now().getTime();
-  const begun = () => runOf(state, dateKey(now()));
-  const begin = () => (state.today = todaysRun({ state, ui }, dateKey(now())));
+  const begun = () => runOf(state, date());
+  const list = () => todaysRun({ state, ui }, date());
+  const begin = () => (state.today = list());
   let seen = null; // reviews Anki had counted when last asked
   let polls = 0;
   let polling = false;
@@ -38,14 +38,14 @@ export function createToday({ state, ui, now, update, record }, { anki, go }) {
 
   const today = {
     begin: () => update(begin),
-    has: (id) => hasOpen(todaysRun({ state, ui }, dateKey(now())), id),
+    has: (id) => hasOpen(list(), id),
     /** Something was done. Ticks it off if it's on the list; it counts either way. */
     did: (id, about) =>
       change((run) => {
         if (ui.view !== "session") wake(run, time());
         tickOff(run, id, about);
       }),
-    tick: (i) => today.did(todaysRun({ state, ui }, dateKey(now())).items[i].id),
+    tick: (i) => today.did(list().items[i].id),
     swap: () => change((run) => swapExtra(run, state, LESSONS, ankiToday(ui))),
     /** A lesson that doesn't need its test any more. */
     without: (lesson) => begun() && change((run) => dropCheck(run, lesson, state, LESSONS, ankiToday(ui))),

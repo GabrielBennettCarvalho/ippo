@@ -20,7 +20,11 @@ function ankiTrouble({ state, ui }) {
 // action: what its button does, as [label, data-action, its value].
 const ITEMS = {
   anki: {
-    title: ({ ui }, { goal, extra, done }) => (extra && !done ? `Review ${Math.min(10, Math.max(1, goal - (ui.anki.reviewed ?? 0)))} more Anki cards` : `Review ${goal} Anki card${goal === 1 ? "" : "s"}`),
+    title({ ui }, { goal, extra, done }) {
+      if (!extra || done) return `Review ${goal} Anki card${goal === 1 ? "" : "s"}`;
+      const left = goal - (ui.anki.reviewed ?? 0);
+      return `Review ${Math.min(10, Math.max(1, left))} more Anki cards`;
+    },
     note(store, { goal }) {
       const { reviewed, due } = store.ui.anki;
       return ankiTrouble(store) || [reviewed && `${Math.max(0, goal - reviewed)} to go`, due && `${num(due.review + due.learn)} due`].filter(Boolean).join(", ");

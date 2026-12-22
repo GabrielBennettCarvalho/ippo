@@ -6,6 +6,9 @@ export const bookmark = (state, lessons) => ({
   part: state.grammarPart,
 });
 
+/** Whether a place is the part you're up to. */
+export const isAtBookmark = (state, { lesson, part }) => lesson === state.grammarIndex && part === state.grammarPart;
+
 /** Where a lesson opens: at the bookmark if it's in there, otherwise at the start. */
 export const opening = (state, lesson) => ({ lesson, part: lesson === state.grammarIndex ? state.grammarPart : 0 });
 

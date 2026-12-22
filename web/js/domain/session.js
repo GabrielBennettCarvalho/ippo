@@ -3,6 +3,7 @@ import { withoutOldCheck } from "./check.js";
 import { newMilestones, rememberMilestones } from "./milestones.js";
 import { cleared, episodes, levelFor, totalExp } from "./progress.js";
 
+export const SAVE_CLOCK_EVERY = 10_000; // ms; how often a running clock is saved, so closing the tab loses little
 const CARDS_PER_EXP = 4; // past the goal; about what the recipes ask for in a minute
 
 // Minutes are a guide, not a rule; each one finished is 1 EXP.

@@ -49,6 +49,8 @@ export function quiz(state, check) {
   const q = questions[at];
   const isKana = kanaOf(LESSONS[check.lesson]);
   const last = at + 1 === questions.length;
+  const canSkip = isKana && state.current?.check !== check;
+  const onward = shown ? button("next-question", last ? "See how it went" : "Next") : textButton("leave-check", "Later");
   return `
     <section class="quiz">
       ${title(check, `${nameOf(check)} · ${at + 1} of ${questions.length}`)}
@@ -57,7 +59,7 @@ export function quiz(state, check) {
         q.options
           ? `<p class="${isKana ? "big-kana jp" : "ask"}">${isKana ? q.ask : `Which one means this?<br>${esc(q.ask)}`}</p>
              ${optionList("choose", q, shown ? picked : null)}
-             <div class="row">${shown ? button("next-question", last ? "See how it went" : "Next") : textButton("leave-check", "Later")}${isKana && state.current?.check !== check ? knowsKana(isKana) : ""}</div>`
+             <div class="row">${onward}${canSkip ? knowsKana(isKana) : ""}</div>`
           : `<p class="ask">${esc(q.ask)}</p>
              ${
                shown

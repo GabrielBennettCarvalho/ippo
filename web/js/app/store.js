@@ -49,7 +49,9 @@ function complete(saved, today) {
  * `state` is saved, `ui` lasts until the page closes. Both stay the same objects throughout.
  */
 export function createStore(storage, now) {
-  const read = () => complete(storage.read(), dateKey(now()));
+  /** Today, as it's saved: "2026-12-18". */
+  const date = () => dateKey(now());
+  const read = () => complete(storage.read(), date());
   const state = read();
   const ui = {
     view: state.current ? "session" : "home",
@@ -86,6 +88,7 @@ export function createStore(storage, now) {
     state,
     ui,
     now,
+    date,
     record,
     update(change) {
       record(change);
@@ -94,7 +97,7 @@ export function createStore(storage, now) {
     subscribe: (subscriber) => subscribers.push(subscriber),
     /** Puts another save in this one's place, for good. */
     replace(saved) {
-      record(() => Object.assign(state, complete(saved, dateKey(now()))));
+      record(() => Object.assign(state, complete(saved, date())));
       notify();
     },
     /** Takes over what another tab saved, or this one would overwrite it. */

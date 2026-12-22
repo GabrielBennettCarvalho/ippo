@@ -1,9 +1,11 @@
 // Saying sentences out loud: which ones, and going through them.
 import { LESSONS } from "../../data/guide/index.js";
 import { choices } from "../domain/choices.js";
+import { withoutTags } from "../domain/markup.js";
 import { shuffle } from "../domain/random.js";
 
 const SENTENCES = 3;
+const NO_CARD = { word: "", reading: "", meaning: "", kana: "", target: "", audio: "" }; // what only Anki could say
 
 /**
  * cards: io/anki.js. play: from io/sound.js. loadLesson: from io/data.js.
@@ -17,7 +19,8 @@ export function createSpeaking({ state, ui, update }, { cards, play, loadLesson,
     const lesson = LESSONS.findLastIndex((l, i) => i < state.grammarIndex && l.examples);
     if (lesson < 0) return [];
     const { examples } = await loadLesson(lesson);
-    return shuffle(examples.filter(([, , before]) => !before)).map(([ja, en]) => ({ word: "", reading: "", meaning: "", sentence: ja.replace(/<[^>]+>/g, ""), kana: "", target: "", translation: en, audio: "" }));
+    const standalone = examples.filter(([, , before]) => !before);
+    return shuffle(standalone).map(([ja, en]) => ({ ...NO_CARD, sentence: withoutTags(ja), translation: en }));
   }
 
   const speaking = {

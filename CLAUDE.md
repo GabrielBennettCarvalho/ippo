@@ -36,6 +36,7 @@ web/
       choices.js  multiple choice
       words.js    the saved-word list
       random.js   shuffle
+      markup.js   a sentence without its HTML tags
       japanese/   text.js · romaji.js · dates.js · conjugation.js · dictionary.js
     app/          what the user can do: changes state, calls the outside world
       store.js    state, defaults, loading older saves, update/subscribe
@@ -113,7 +114,7 @@ Use plain functions and objects. No classes, base types or event buses unless so
 - Extract to the innermost layer that fits, under a name that says what it is.
   No `utils.js`, `helpers.js` or `common.js`.
 - An extraction that needs flags to serve its callers is two things. Put it back.
-- Look in these before writing your own: `domain/japanese/text.js` (is this Japanese?), `domain/random.js`,
+- Look in these before writing your own: `domain/japanese/text.js` (is this Japanese?), `domain/random.js`, `domain/markup.js`,
   `ui/html.js` (`esc`, number and time formats), `ui/components.js` (progress bar, word line, outside link,
   button), `ui/gloss.js` (writes **and** reads `data-gloss`).
 - CSS: colors, fonts and radii come from tokens in `base.css`. Shared looks are a class in `components.css`.
