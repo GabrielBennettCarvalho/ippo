@@ -289,10 +289,10 @@
 .options { display: grid; gap: 10px; margin: 14px 0; max-width: 560px; }
 .option {
   min-height: 50px; padding: 10px 18px; border: 1.5px solid var(--line); border-radius: 12px;
-  background: var(--field); text-align: left; font: 400 18px/1.45 var(--jp); cursor: pointer;
+  background: var(--field); color: var(--ink-2); text-align: left; font: 400 18px/1.45 var(--jp);
 }
-.option:not(:disabled):hover { border-color: var(--ink); }
-.option:disabled { color: var(--ink-2); cursor: default; }
+button.option { color: var(--ink); cursor: pointer; }
+button.option:hover { border-color: var(--ink); }
 .option.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--field)); color: var(--ink); }
 .option.wrong { border-color: var(--shu); color: var(--ink); text-decoration: line-through; }
 .quiz .option mark { color: inherit; } /* the highlight would be a hint */

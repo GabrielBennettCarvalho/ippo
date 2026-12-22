@@ -93,6 +93,9 @@ Reuse these before inventing another way.
 - **A kind of thing on today's list is one entry per layer too:** how it's picked in `KINDS` in `domain/today.js`,
   its wording and buttons in `ITEMS` in `ui/today.js`. Whatever gets it done calls `today.did(id)`;
   nothing has to be started first.
+- **Japanese is plain text unless clicking it does something.** The word popup works on any text by itself and leaves
+  buttons alone. When a button with Japanese on it is done, draw it as text instead of disabling it;
+  `test/ui/views.test.js` checks this.
 - **Typing Japanese.** The search box is on every screen, so drawing waits while a word is being composed.
 - **Scrolling.** `app/` says what's new by setting `ui.scroll`; `ui/render.js` scrolls there after drawing,
   and only ever up.

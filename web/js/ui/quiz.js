@@ -5,12 +5,17 @@ import { kanaOf, statusOf } from "../domain/progress.js";
 import { button, knowsKana, textButton } from "./components.js";
 import { esc } from "./html.js";
 
-/** Options to pick from. Once picked, the right one shows, and the wrong one if that was yours. */
+/**
+ * Options to pick from. Once picked, the right one shows, and the wrong one if that was yours.
+ * They stop being buttons then, so a click on a word looks it up.
+ */
 export function optionList(action, { options, right }, picked) {
-  const look = (i) => (picked == null ? "" : i === right ? "right" : i === picked ? "wrong" : "");
-  return `<div class="options">${options
-    .map((o, i) => `<button class="option ${look(i)}" data-action="${action}" data-i="${i}" ${picked == null ? "" : "disabled"}>${o}</button>`)
-    .join("")}</div>`;
+  const look = (i) => (i === right ? "right" : i === picked ? "wrong" : "");
+  const option = (o, i) =>
+    picked == null
+      ? `<button class="option" data-action="${action}" data-i="${i}">${o}</button>`
+      : `<div class="option ${look(i)}">${o}</div>`;
+  return `<div class="options">${options.map(option).join("")}</div>`;
 }
 
 /** What a reply answers. */
@@ -65,7 +70,7 @@ export function quiz(state, check) {
                shown
                  ? `<p class="answer jp">${q.answer}</p>
                     <div class="row">${button("got-it", "Got it")}${button("not-yet", "Not yet", "ghost")}</div>`
-                 : `<p class="hint">Say it in Japanese. Close counts.</p>
+                 : `<p class="hint">Say it in Japanese. Close counts, and you can look up words in the box at the top.</p>
                     <div class="row">${button("reveal", "Show answer")}${textButton("leave-check", "Later")}</div>`
              }`
       }

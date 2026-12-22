@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStore } from "../../web/js/app/store.js";
 import { dateKey, newSession, STEPS } from "../../web/js/domain/session.js";
+import { isJapanese } from "../../web/js/domain/japanese/text.js";
 import { CHAPTERS } from "../../web/js/domain/progress.js";
 import { newRun } from "../../web/js/domain/today.js";
 import { LESSONS } from "../../web/data/guide/index.js";
@@ -16,6 +17,7 @@ import { settingsView } from "../../web/js/ui/views/settings.js";
 import { speakView } from "../../web/js/ui/views/speak.js";
 import { testsView } from "../../web/js/ui/views/tests.js";
 import { wordsView } from "../../web/js/ui/views/words.js";
+import { optionList } from "../../web/js/ui/quiz.js";
 import { STEP_BODIES } from "../../web/js/ui/steps.js";
 
 const now = () => new Date();
@@ -36,7 +38,11 @@ function filled() {
 }
 
 const views = { homeView, checkView, speakView, testsView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
-const check = (html) => assert.doesNotMatch(html, /undefined|NaN|\[object/);
+const check = (html) => {
+  assert.doesNotMatch(html, /undefined|NaN|\[object/);
+  // The word popup leaves buttons alone, so Japanese on one that does nothing can't be looked up.
+  for (const [button] of html.matchAll(/<button[^>]*\sdisabled.*?<\/button>/gs)) assert.ok(![...button].some(isJapanese), button);
+};
 
 test("every screen draws, filled in and on the first day", () => {
   for (const view of Object.values(views)) {
@@ -73,6 +79,14 @@ test("every step has something to show", () => {
           assert.equal(html.includes("「何？」</span><small>What &lt;is&gt; it?"), at === 1);
           if (at === 2) assert.equal(/back tomorrow/.test(html), missed.length === 1 && !practice);
         }
+});
+
+test("options are buttons until you pick one, then text whose words can be looked up", () => {
+  const q = { options: ["猫だ。", "犬だ。"], right: 0 };
+  assert.equal(optionList("choose", q, null).match(/<button/g).length, 2);
+  const picked = optionList("choose", q, 1); // the lookup leaves clicks on buttons alone
+  assert.doesNotMatch(picked, /<button|data-action/);
+  assert.match(picked, /option right">猫だ。.*option wrong">犬だ。/);
 });
 
 test("the roadmap draws with a pace to go by", () => {
