@@ -95,35 +95,45 @@ export function lessonStatus(lesson, isRead, passed = []) {
   return hasTest(lesson) ? "read" : "learned";
 }
 
-/** Whether a learned lesson is up for another round. Tests taken in between don't put it off. */
-function isRoundDue(passed, today) {
+/** Days until a learned lesson's next round, 0 when it's due, null after the last. Tests taken in between don't put it off. */
+function daysToRound(passed, today) {
   let last = passed[DAYS_TO_LEARN - 1];
   for (const wait of ROUNDS) {
     const next = passed.find((day) => daysFrom(last, day) >= wait);
-    if (!next) return daysFrom(last, today) >= wait;
+    if (!next) return Math.max(0, wait - daysFrom(last, today));
     last = next;
   }
-  return false;
+  return null;
 }
 
 /** Only the first test of a lesson counts on any day. */
 export const wasTested = (state, i, date) => Boolean(state.checks[i]?.includes(date)) || state.missed?.[i]?.on === date;
+
+/** Days until a lesson's test is due, 0 for today, null when there's none to come. */
+function daysToTest(state, lessons, i, today, readCount) {
+  const passed = state.checks[i] ?? [];
+  const status = lessonStatus(lessons[i], i < readCount, passed);
+  if (status === "new" || !hasTest(lessons[i]) || state.already?.includes(i)) return null;
+  if (status !== "learned" || state.missed?.[i]) return wasTested(state, i, today) ? 1 : 0;
+  return daysToRound(passed, today);
+}
 
 /**
  * Lessons whose test is due: read ones still to be learned, oldest first, then learned ones whose turn has come
  * round again or that went wrong last time. readCount: how many are read.
  */
 export function lessonsToCheck(state, lessons, today, readCount = state.grammarIndex) {
-  const due = { learning: [], learned: [] };
-  lessons.forEach((lesson, i) => {
-    const passed = state.checks[i] ?? [];
-    const status = lessonStatus(lesson, i < readCount, passed);
-    if (status === "new" || !hasTest(lesson) || state.already?.includes(i) || wasTested(state, i, today)) return;
-    if (status !== "learned") due.learning.push(i);
-    else if (state.missed?.[i] || isRoundDue(passed, today)) due.learned.push(i);
-  });
-  return [...due.learning, ...due.learned];
+  const due = lessons.map((_, i) => i).filter((i) => daysToTest(state, lessons, i, today, readCount) === 0);
+  const learned = (i) => (state.checks[i]?.length ?? 0) >= DAYS_TO_LEARN;
+  return [...due.filter((i) => !learned(i)), ...due.filter(learned)];
 }
+
+/** Tests that come on a later day, the nearest first: [{ lesson, days }]. */
+export const testsAhead = (state, lessons, today) =>
+  lessons
+    .map((_, lesson) => ({ lesson, days: daysToTest(state, lessons, lesson, today, state.grammarIndex) }))
+    .filter(({ days }) => days > 0)
+    .sort((a, b) => a.days - b.days);
 
 /* ---------- where you stand, from the saved state ---------- */
 

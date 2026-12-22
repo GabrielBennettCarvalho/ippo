@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHAPTERS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, levelFor, placeOnRoad, totalExp } from "../../web/js/domain/progress.js";
+import { CHAPTERS, chaptersCleared, goalsOf, lessonStatus, lessonsToCheck, testsAhead, levelFor, placeOnRoad, totalExp } from "../../web/js/domain/progress.js";
 import { LESSONS } from "../../web/data/guide/index.js";
 
 test("levels start at 1 and each takes longer than the last", () => {
@@ -73,4 +73,10 @@ test("a learned lesson comes round again after a week, and a month after that", 
 
 test("a chapter is behind you, the one you're in, or ahead", () => {
   assert.deepEqual([0, 1, 2].map((chapter) => placeOnRoad(chapter, 1)), ["past", "now", "ahead"]);
+});
+
+test("knows when each test comes back", () => {
+  const lessons = Array(4).fill({ examples: 6 });
+  const state = { grammarIndex: 3, checks: { 0: ["2026-12-17", "2026-12-18"], 1: ["2026-12-18"] } };
+  assert.deepEqual(testsAhead(state, lessons, "2026-12-18"), [{ lesson: 1, days: 1 }, { lesson: 0, days: 7 }]); // 2 is due today, 3 isn't read
 });

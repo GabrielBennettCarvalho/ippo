@@ -95,6 +95,7 @@
 .tests .name { flex: 1; min-width: 0; }
 .tests .new .name { color: var(--ink-2); }
 .tests .btn { flex: none; }
+.tests .when { flex: none; font-size: 14px; color: var(--ink-2); }
 .test-groups { columns: 2; column-gap: 56px; }
 .test-groups section { margin-bottom: 34px; }
 .test-groups h2 { margin: 0; font: 600 20px/1.4 var(--serif); break-after: avoid; }
