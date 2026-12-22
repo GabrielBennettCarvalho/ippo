@@ -59,3 +59,16 @@ test("searches in romaji, however the long vowels are typed", () => {
   for (const query of ["toukyou", "tokyo", "tōkyō"]) assert.ok(search(query).some((e) => e.reading === "とうきょう"), query);
   assert.ok(["neko", "mizu", "tomodachi"].every((q, i) => search(q)[0].word === ["猫", "水", "友達"][i]));
 });
+
+test("finds an English word in the form you type it", () => {
+  const cases = { ate: "食べる", eating: "食べる", "to eat": "食べる", "the fish": "魚", friends: "友達", studied: "勉強" };
+  for (const [query, expected] of Object.entries(cases)) assert.equal(search(query)[0].word, expected, query);
+  assert.ok(search("likes").slice(0, 3).some((e) => e.word === "好き"));
+  assert.deepEqual(search("Bob likes fish"), []); // words, not sentences
+});
+
+test("finds an English word that's half typed", () => {
+  for (const query of ["rest", "resta", "restaur", "restaurant"]) assert.ok(search(query).some((e) => e.word === "レストラン"), query);
+  assert.equal(search("restaur")[0].word, "レストラン");
+  assert.equal(search("tomorr")[0].word, "明日");
+});

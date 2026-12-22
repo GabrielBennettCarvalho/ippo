@@ -15,8 +15,8 @@ What else it does:
   until you pass it once you pick the right sentence, after that you say it yourself. Pass it on two different
   days and the lesson counts as learned. What you miss comes back the next day, and a learned lesson is asked
   about again after a week and after another month. The Tests screen has all of them, to take whenever you like.
-- Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or type it in
-  the box at the top. You can save words to a list.
+- Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or search in
+  the box at the top, in Japanese, romaji or English. You can save words to a list.
 - The sentences come from Anki cards you know, with their recorded voice. At first you only repeat them.
   Later chapters have you say them from memory, change them, and then make your own.
 - You earn levels for time, and for Anki cards past the goal of a session. You clear the chapters of a roadmap with words, grammar and days. There are

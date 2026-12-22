@@ -12,7 +12,7 @@ const ICONS = {
 /** The dictionary, at hand on every screen. The Words screen has the same box, only bigger. */
 const find = (store) => `
   <div class="find" role="search">
-    <input id="search" type="text" autocomplete="off" aria-label="Look up a word" placeholder="Look up a word" value="${esc(store.ui.query)}">
+    <input id="search" type="text" autocomplete="off" aria-label="Look up a word in English or Japanese" placeholder="Look up English or Japanese" value="${esc(store.ui.query)}">
     <div class="found"><div id="results">${resultsList(store)}</div><button class="link" data-action="nav" data-to="words">All results</button></div>
   </div>`;
 

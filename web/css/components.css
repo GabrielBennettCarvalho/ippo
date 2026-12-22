@@ -18,7 +18,7 @@
 .icon:hover { border-color: var(--line); color: var(--ink); }
 
 /* The dictionary box. Its results show while you're in it. */
-.find { position: relative; flex: 0 1 280px; min-width: 200px; }
+.find { position: relative; flex: 1 1 200px; max-width: 280px; }
 .find input {
   width: 100%; min-height: 40px; padding: 4px 16px; border: 1px solid var(--line); border-radius: 20px;
   background: var(--field); color: var(--ink); font: 400 15px/1.4 var(--jp);

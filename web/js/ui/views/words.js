@@ -22,7 +22,7 @@ export function wordsView(store) {
   const { state, ui } = store;
   return `
     <section class="hello"><h1>Words <span class="jp h1-jp" ${gloss("たんごちょう", "vocabulary notebook")}>単語帳</span></h1></section>
-    <input id="search" class="input" type="text" autocomplete="off" aria-label="Search the dictionary" placeholder="Search in Japanese or English" value="${esc(ui.query)}">
+    <input id="search" class="input" type="text" autocomplete="off" aria-label="Search the dictionary" placeholder="Search in English or Japanese" value="${esc(ui.query)}">
     <div id="results">${resultsList(store)}</div>
     <h2 class="saved-head">Saved <span class="muted">${state.saved.length}</span></h2>
     ${

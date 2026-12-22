@@ -1,5 +1,6 @@
 // Word lookup: finds the Japanese word at a position in a piece of text, undoing
 // conjugations (食べなかった → 食べる) the way Yomitan-style dictionaries do.
+import { englishForms } from "../english.js";
 import { isKind, originals } from "./conjugation.js";
 import { plainRomaji, romaji } from "./romaji.js";
 import { isJapanese } from "./text.js";
@@ -151,6 +152,46 @@ export function lookup(dictionary, text, offset) {
   return best && { start: best.start + from, end: best.end + from, entry: best.entry };
 }
 
+const HALF_TYPED = 3; // letters before a word is guessed from its start
+
+/** Entries that mean one of these English forms, or are said like this. The first form may be half typed. */
+function bestFirst(dictionary, forms, sound) {
+  const { entries } = dictionary;
+  const sounds = (dictionary.sounds ??= entries.map(([, kana]) => kana.map((k) => plainRomaji(romaji(k)))));
+  const meanings = (dictionary.meanings ??= entries.map(([, , senses]) =>
+    senses.map(([, gloss]) =>
+      gloss.toLowerCase().split("; ").map((g) => {
+        const bare = g.replace(/^to /, "").replace(/ \(.*$/, "");
+        return { bare, words: bare.split(/\W+/) };
+      }),
+    ),
+  ));
+  const [typed] = forms;
+  const isStart = (word) => typed.length >= HALF_TYPED && word.startsWith(typed);
+  const hits = [];
+  entries.forEach(([kanji], i) => {
+    let best = Infinity;
+    for (const s of sounds[i]) {
+      if (s === sound) best = kanji.length ? 2 : 3; // 水 before ミズ
+      else if (sound.length > 2 && s.startsWith(sound)) best = Math.min(best, 30 + s.length / 100);
+    }
+    meanings[i].forEach((sense, s) =>
+      sense.forEach(({ bare, words }, n) => {
+        if (isStart(bare)) best = Math.min(best, 32 + s * 4 + n + bare.length / 100);
+        else if (words.some(isStart)) best = Math.min(best, 60 + s * 4 + n + bare.length / 100);
+        forms.forEach((form, f) => {
+          if (bare === form) best = Math.min(best, s * 4 + n + f);
+          else if (words.includes(form)) best = Math.min(best, 40 + s * 4 + n + f + bare.length / 100);
+        });
+      }),
+    );
+    if (best === Infinity) return;
+    const order = taughtAt(dictionary, i);
+    hits.push([order < Infinity ? best - 8 + order / 1000 : best, i]);
+  });
+  return hits.sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+}
+
 /** Dictionary search box: Japanese (from the start of the word) or English. */
 export function search(dictionary, query, limit = 30) {
   const { entries, index } = dictionary;
@@ -167,25 +208,5 @@ export function search(dictionary, query, limit = 30) {
       .filter((e) => !exact || e.word !== exact.word || e.reading !== exact.reading);
     return [...(exact ? [exact] : []), ...rest].slice(0, limit);
   }
-  const sounds = (dictionary.sounds ??= entries.map(([, kana]) => kana.map((k) => plainRomaji(romaji(k)))));
-  const sound = plainRomaji(q);
-  const hits = [];
-  entries.forEach(([kanji, , senses], i) => {
-    let best = Infinity;
-    for (const s of sounds[i]) {
-      if (s === sound) best = kanji.length ? 2 : 3; // 水 before ミズ
-      else if (sound.length > 2 && s.startsWith(sound)) best = Math.min(best, 30 + s.length / 100);
-    }
-    senses.forEach(([, gloss], s) =>
-      gloss.toLowerCase().split("; ").forEach((g, n) => {
-        const bare = g.replace(/^to /, "").replace(/ \(.*$/, "");
-        if (bare === q) best = Math.min(best, s * 4 + n);
-        else if (bare.split(/\W+/).includes(q)) best = Math.min(best, 40 + s * 4 + n + bare.length / 100);
-      }),
-    );
-    if (best === Infinity) return;
-    const order = taughtAt(dictionary, i);
-    hits.push([order < Infinity ? best - 8 + order / 1000 : best, i]);
-  });
-  return hits.sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, i]) => present(entries[i], ""));
+  return bestFirst(dictionary, englishForms(q), plainRomaji(q)).slice(0, limit).map((i) => present(entries[i], ""));
 }
