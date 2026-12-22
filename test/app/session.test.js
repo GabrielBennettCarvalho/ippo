@@ -247,3 +247,22 @@ test("saying you know hiragana: no lesson, no test, no fuss, and it can be taken
   assert.equal(await grammar.ask(1), undefined);
   assert.equal(ui.view, "check");
 });
+
+test("leaving a test halfway: it goes on where you were, also after another test", async () => {
+  const app = ippo({ grammarIndex: 6, grammarPart: 0, checks: upTo(4) });
+  const { state, ui, grammar } = app;
+  await grammar.ask(4);
+  grammar.choose(state.today.check.questions[0].right);
+  grammar.next();
+  const { questions } = structuredClone(state.today.check);
+  app.navigation.go("roadmap");
+  await grammar.ask(4);
+  assert.equal(state.today.check.at, 1);
+  await grammar.leaveCheck(); // "Later"
+  await grammar.ask(5);
+  await app.takeTest();
+  await grammar.ask(4);
+  assert.deepEqual([ui.view, state.today.check.at, state.today.check.questions], ["check", 1, questions]);
+  grammar.next(), grammar.next();
+  assert.deepEqual([state.checks[4], state.halfway], [["2026-12-18"], {}]);
+});

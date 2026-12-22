@@ -1,5 +1,6 @@
 // Going through a study session.
 import { LESSONS } from "../../data/guide/index.js";
+import { setAside } from "../domain/check.js";
 import { SAVE_CLOCK_EVERY, activeStep, deservesStamp, extraCards, newSession, stampSession, startClock, stopClock } from "../domain/session.js";
 import { ankiToday } from "./today.js";
 
@@ -16,7 +17,7 @@ export function createSession({ state, ui, now, date, update, record }, { anki, 
         return cards ? { cards, extra: extraCards(state, state.current, cards) } : {};
       },
     },
-    grammar: { enter: () => grammar.start() },
+    grammar: { enter: () => grammar.start(), leave: () => grammar.stop() },
     kana: { byHand: true },
     speak: { enter: () => ui.speaking || speaking.start(), byHand: true },
   };
@@ -25,7 +26,11 @@ export function createSession({ state, ui, now, date, update, record }, { anki, 
   const time = () => now().getTime();
   const enterStep = () => steps[step()?.id]?.enter?.();
   const runClock = () => update(() => startClock(step(), time()));
-  const drop = () => update(() => (state.current = null));
+  const drop = () =>
+    update(() => {
+      setAside(state, state.current?.check);
+      state.current = null;
+    });
 
   function finish() {
     if (!deservesStamp(state.current)) {
@@ -40,6 +45,7 @@ export function createSession({ state, ui, now, date, update, record }, { anki, 
     drop,
     start(length) {
       today.pause(); // the session has its own clock
+      drop();
       update(() => {
         state.current = newSession(length, date(), state.settings.kanaMode);
         ui.speaking = null;

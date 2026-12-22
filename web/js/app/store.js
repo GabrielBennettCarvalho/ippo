@@ -1,4 +1,5 @@
 // The app's state, and the only way to change it.
+import { setAside, withoutOldCheck } from "../domain/check.js";
 import { dateKey, restoreSession } from "../domain/session.js";
 import { restoreRun } from "../domain/today.js";
 
@@ -15,6 +16,7 @@ export const DEFAULTS = {
   grammarPart: 0, // bookmark inside that lesson
   checks: {}, // lesson number → the days its questions went well
   missed: {}, // lesson number → { on, asks }: the day its last test went wrong, and what was asked then
+  halfway: {}, // lesson number → its test, left before the end
   already: [], // lessons you said you know: hiragana and katakana
   known: 0, // cards you know well in the deck, as of the last time Anki was open
   knownOn: {}, // "2026-12-18": how many that were, to see your pace
@@ -29,7 +31,7 @@ export const DEFAULTS = {
 /** A saved state, however old, with everything the app expects. */
 function complete(saved, today) {
   const defaults = structuredClone(DEFAULTS);
-  return {
+  const state = {
     ...defaults,
     ...saved,
     settings: {
@@ -41,6 +43,9 @@ function complete(saved, today) {
     current: restoreSession(saved.current, today),
     today: restoreRun(saved.today, today),
   };
+  // Yesterday's list and session are gone, but not a test you were in the middle of.
+  for (const day of ["today", "current"]) if (!state[day]) setAside(state, withoutOldCheck(saved[day])?.check);
+  return state;
 }
 
 /**

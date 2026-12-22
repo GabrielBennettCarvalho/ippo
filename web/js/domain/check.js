@@ -69,6 +69,21 @@ export function newCheck(number, lesson, examples, state, date) {
 
 export const isOver = (check) => check.at >= check.questions.length;
 
+/* ---------- tests left halfway: state.halfway, lesson number → the test ---------- */
+
+const isHalfway = (check) => Boolean(check?.questions) && !isOver(check) && (check.at > 0 || check.shown);
+
+/** Keeps a test you're leaving, if you had answered anything. */
+export function setAside(state, check) {
+  if (isHalfway(check)) state.halfway[check.lesson] = check;
+}
+
+/** Lessons with a test to carry on with. */
+export function halfwayLessons(state) {
+  const open = state.today?.check;
+  return [...new Set([...(isHalfway(open) ? [open.lesson] : []), ...Object.keys(state.halfway).map(Number)])];
+}
+
 /** Picks an option, which also shows the right one. */
 export function choose(check, option) {
   if (check.shown) return;
@@ -85,6 +100,7 @@ export function nextQuestion(check, gotIt = true) {
 /** Writes down how a check went, unless it was practice. Returns whether that made the lesson learned. */
 export function recordCheck(state, check, date, lessons) {
   const { lesson, missed } = check;
+  delete state.halfway?.[lesson];
   check.practice ||= wasTested(state, lesson, date); // the same test may have been open in two places
   if (check.practice) return false;
   if (missed.length) {

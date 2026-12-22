@@ -49,3 +49,9 @@ test("picks up what another tab saved", () => {
   store.reload();
   assert.equal(store.state.known, 42);
 });
+
+test("a test left halfway yesterday is still there, and so are words saved by an older version", () => {
+  const check = { lesson: 6, questions: [{ ask: "a", answer: "b" }, { ask: "c", answer: "d" }], at: 1, shown: false, picked: null, missed: [] };
+  const { state } = createStore(memory({ today: { date: "2026-12-17", items: [], check }, saved: [{ word: "猫" }] }), now);
+  assert.deepEqual([state.today, state.halfway[6].at, state.saved], [null, 1, [{ word: "猫" }]]);
+});

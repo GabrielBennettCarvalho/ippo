@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LESSONS } from "../../web/data/guide/index.js";
-import { choose, isOver, newCheck, nextQuestion, questionCount, recordCheck, withoutOldCheck } from "../../web/js/domain/check.js";
+import { choose, halfwayLessons, isOver, newCheck, nextQuestion, questionCount, recordCheck, setAside, withoutOldCheck } from "../../web/js/domain/check.js";
 import { choices } from "../../web/js/domain/choices.js";
 import { kanaSound } from "../../web/js/domain/japanese/romaji.js";
 
@@ -123,4 +123,17 @@ test("a test asks about every part of its lesson, and longer lessons ask more", 
     const parts = questions.map((q) => q.ask.match(/\d+/)[0]).sort();
     assert.deepEqual(parts, ["0", "0", "1", "1", "2", "2"]);
   }
+});
+
+test("a test is only kept once something was answered, and until it's finished", () => {
+  const state = fresh({ halfway: {}, today: null });
+  const check = newCheck(0, lesson, examples, state, DAY);
+  setAside(state, check);
+  assert.deepEqual(halfwayLessons(state), []);
+  choose(check, check.questions[0].right);
+  assert.deepEqual(halfwayLessons({ ...state, today: { check } }), [0]);
+  setAside(state, check);
+  assert.deepEqual(halfwayLessons(state), [0]);
+  recordCheck(state, check, DAY, [lesson]);
+  assert.deepEqual(halfwayLessons(state), []);
 });

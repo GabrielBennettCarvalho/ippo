@@ -13,7 +13,7 @@ What else it does:
 
 - It has all of Tae Kim's grammar guide, cut into short parts. After a lesson comes a short test:
   three to eight questions from every part of it. Until you pass it once you pick the right sentence, after that
-  you say it yourself. Pass it on two different
+  you say it yourself. A test you leave halfway waits for you. Pass it on two different
   days and the lesson counts as learned. What you miss comes back the next day, and a learned lesson is asked
   about again after a week and after another month. The Tests screen has all of them, to take whenever you like.
 - Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or search in

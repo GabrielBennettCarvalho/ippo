@@ -1,8 +1,8 @@
 // Reading the guide, and the test that comes after a lesson.
 import { LESSONS } from "../../data/guide/index.js";
-import { choose, isOver, newCheck, nextQuestion, recordCheck } from "../domain/check.js";
+import { choose, isOver, newCheck, nextQuestion, recordCheck, setAside } from "../domain/check.js";
 import { withoutCelebrating } from "../domain/milestones.js";
-import { kanaOf, lessonsToCheck } from "../domain/progress.js";
+import { kanaOf, lessonsToCheck, wasTested } from "../domain/progress.js";
 import { bookmark, isAtBookmark, isPastEnd, moveBookmark, opening, settle, skipKnown } from "../domain/reading.js";
 
 const REVIEWS_PER_SESSION = 2; // older lessons asked about before today's reading
@@ -66,19 +66,29 @@ export function createGrammar({ state, ui, date, update }, { loadLesson, finishS
       });
       if (!check) finishStep("done");
     } else if (check) {
-      update(() => (state.today.check = check));
+      show(check);
       go("check");
     } else turnTo(place);
   }
 
   /* ---------- the test ---------- */
 
-  /** A new test, or null when the lesson doesn't load. read: whether you come from reading it. */
-  const checkFor = (lesson, read = false) =>
-    loadLesson(lesson).then(
+  /** Puts a test on its own screen, or takes it off. One you're halfway through is kept. */
+  const show = (check) =>
+    update(() => {
+      setAside(state, state.today.check);
+      state.today.check = check;
+    });
+
+  /** The test you left halfway or a new one, or null when the lesson doesn't load. read: whether you come from reading it. */
+  async function checkFor(lesson, read = false) {
+    const kept = state.halfway[lesson];
+    if (kept) return { ...structuredClone(kept), read, practice: wasTested(state, lesson, date()) };
+    return loadLesson(lesson).then(
       ({ examples }) => ({ ...newCheck(lesson, LESSONS[lesson], examples, state, date()), read }),
       () => null,
     );
+  }
 
   /** What's being asked belongs to the session, or to today's plan on the test's own screen. */
   const asking = () => (ui.view === "check" ? state.today : state.current);
@@ -125,11 +135,14 @@ export function createGrammar({ state, ui, date, update }, { loadLesson, finishS
     if (holder === state.current) {
       const following = await nextCheck(holder.toCheck ?? []);
       if (state.current !== holder) return;
-      update(() => Object.assign(holder, following));
+      update(() => {
+        setAside(state, holder.check);
+        Object.assign(holder, following);
+      });
       if (!following.check && holder.readingDone) finishStep("done");
       return;
     }
-    update(() => (holder.check = null));
+    show(null);
     go(to);
   }
 
@@ -145,7 +158,7 @@ export function createGrammar({ state, ui, date, update }, { loadLesson, finishS
     today.begin();
     const { check } = state.today;
     const isUnderWay = check?.lesson === lesson && check.questions && !isOver(check);
-    if (!isUnderWay) update(() => (state.today.check = null));
+    if (!isUnderWay) show(null);
     go("check");
     if (isUnderWay) return;
     const fresh = await checkFor(lesson);
@@ -167,6 +180,12 @@ export function createGrammar({ state, ui, date, update }, { loadLesson, finishS
 
   return {
     start,
+    /** The session moves on from grammar, maybe in the middle of a test. */
+    stop: () =>
+      update(() => {
+        setAside(state, state.current.check);
+        state.current.check = null;
+      }),
     setKnown,
     /** The same, said from the lesson or its test: on to what comes next. */
     skipKana(script) {
