@@ -32,7 +32,7 @@ function ippo(saved, { loadLesson = async () => ({ examples: ["a", "b", "c", "d"
   const played = [];
   const speaking = createSpeaking(store, { cards, play: async (url) => played.push(url), loadLesson, finishStep: (s) => session.finishStep(s), today, go });
   const session = createSession(store, { anki, grammar, speaking, today, go });
-  const navigation = createNavigation(store, { home: { enter: today.celebrate }, session, guide: { enter: grammar.openGuide }, speak: { enter: () => speaking.open() } });
+  const navigation = createNavigation(store, { home: { enter: today.celebrate }, session, guide: { enter: grammar.openGuide }, speak: { enter: () => speaking.open() } }, today.notice);
   /** Goes through the test on screen with this many wrong answers. */
   const takeTest = async (wrong = 0) => {
     const { check } = ui().view === "check" ? store.state.today : store.state.current;
@@ -246,6 +246,18 @@ test("saying you know hiragana: no lesson, no test, no fuss, and it can be taken
   assert.deepEqual([state.already, state.grammarIndex], [[2], 3]);
   assert.equal(await grammar.ask(1), undefined);
   assert.equal(ui.view, "check");
+});
+
+test("the clock only runs on screens where you study", () => {
+  const app = ippo({ grammarIndex: 6 });
+  app.navigation.go("guide");
+  app.wait(60);
+  app.navigation.go("roadmap");
+  app.wait(60);
+  app.today.notice();
+  assert.deepEqual([app.state.today.elapsed, app.state.today.runningSince], [60, null]);
+  app.navigation.go("guide");
+  assert.ok(app.state.today.runningSince);
 });
 
 test("leaving a test halfway: it goes on where you were, also after another test", async () => {

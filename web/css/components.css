@@ -31,8 +31,6 @@
 .found .word-list p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .run-chip { padding: 6px 16px; border: 1px solid var(--ink); border-radius: 999px; background: none; font: 600 16px/1.3 var(--serif); cursor: pointer; }
 [data-run] { font-variant-numeric: tabular-nums; }
-[data-run].paused { opacity: .7; }
-[data-run].paused::after { content: " paused"; font: 400 13px var(--sans); }
 
 /* ---------- buttons ---------- */
 .btn {

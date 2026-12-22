@@ -96,6 +96,7 @@ Reuse these before inventing another way.
 - **Japanese is plain text unless clicking it does something.** The word popup works on any text by itself and leaves
   buttons alone. When a button with Japanese on it is done, draw it as text instead of disabling it;
   `test/ui/views.test.js` checks this.
+- **Every screen says if it counts as studying,** with `study` in `SCREENS` in `app/navigation.js`. The clock runs and shows only there.
 - **Typing Japanese.** The search box is on every screen, so drawing waits while a word is being composed.
 - **Scrolling.** `app/` says what's new by setting `ui.scroll`; `ui/render.js` scrolls there after drawing,
   and only ever up.

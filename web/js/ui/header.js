@@ -1,7 +1,8 @@
 // The bar at the top of every screen.
+import { SCREENS } from "../app/navigation.js";
 import { esc } from "./html.js";
 import { themeOf } from "./theme.js";
-import { runClock } from "./today.js";
+import { runText } from "./today.js";
 import { resultsList } from "./views/words.js";
 
 const ICONS = {
@@ -25,13 +26,14 @@ export function header(store) {
     const here = ui.view === view;
     return `<button class="link ${here ? "on" : ""}" ${here ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
   };
+  const chip = () => `<button class="run-chip" data-action="to-list" title="Time studied today. Click for today's plan."><span data-run role="timer">${runText(state.today)}</span></button>`;
   return `
     <header class="top">
       <button class="brand" data-action="nav" data-to="home" aria-label="ippo, home">
         <span class="brand-mark">歩</span><span class="brand-word">ippo</span>
       </button>
       ${ui.view === "words" ? "" : find(store)}
-      ${state.today?.runningSince && !["home", "session"].includes(ui.view) ? `<button class="run-chip" data-action="to-list" aria-label="Back to today's list">${runClock(state.today)}</button>` : ""}
+      ${SCREENS[ui.view].study && state.today ? chip() : ""}
       <nav>
         ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("tests", "Tests")}${link("words", "Dictionary")}${link("settings", "Settings")}
         <span class="anki-dot ${a}" title="${label}" role="status" aria-label="${label}"><i></i>Anki</span>

@@ -43,7 +43,7 @@ const navigation = createNavigation(store, {
   guide: { enter: grammar.openGuide },
   speak: { enter: speaking.open },
   words: { enter: words.open, leave: words.clear },
-});
+}, today.notice);
 
 const renderer = createRenderer(store, document.getElementById("app"));
 installEvents({ store, session, today, grammar, speaking, anki, words, settings, transfer, navigation, renderer });

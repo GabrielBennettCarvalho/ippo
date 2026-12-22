@@ -84,6 +84,12 @@ export function rest(run, now) {
   if (now - run.lastActive > IDLE) stopClock(run, run.lastActive + IDLE);
 }
 
+/** You're there, but not studying. */
+export function leave(run, now) {
+  rest(run, now);
+  stopClock(run, now);
+}
+
 /** A sign of you. Rests first: after the computer slept, this comes before anything noticed you were gone. */
 export function wake(run, now) {
   rest(run, now);

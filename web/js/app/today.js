@@ -1,11 +1,11 @@
 // Keeps up with today's plan. Nothing has to be started: reading, speaking, tests and Anki all count by themselves.
 import { LESSONS } from "../../data/guide/index.js";
 import { SAVE_CLOCK_EVERY, stopClock } from "../domain/session.js";
-import { activeItem, dropCheck, hasOpen, isEarned, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../domain/today.js";
+import { activeItem, dropCheck, hasOpen, isEarned, leave, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../domain/today.js";
+import { SCREENS } from "./navigation.js";
 
 const NOTICE_EVERY = 5_000; // ms; a moving mouse would otherwise save all the time
 const RETRY_EVERY = 6; // polls; looking for Anki while it's closed
-const WORK = ["guide", "speak", "check"]; // screens where time counts. A session has a clock of its own.
 
 /** What Anki says about today, or null when it can't be asked. */
 export function ankiToday({ anki }) {
@@ -26,6 +26,9 @@ export function createToday({ state, ui, now, date, update, record }, { anki, go
   let polls = 0;
   let polling = false;
 
+  /** Whether the screen you're on counts as studying. */
+  const studying = () => SCREENS[ui.view].study;
+
   /** Changes the list, then sees what that finished and what comes next. */
   function change(what) {
     update(() => {
@@ -42,7 +45,7 @@ export function createToday({ state, ui, now, date, update, record }, { anki, go
     /** Something was done. Ticks it off if it's on the list; it counts either way. */
     did: (id, about) =>
       change((run) => {
-        if (ui.view !== "session") wake(run, time());
+        if (studying()) wake(run, time());
         tickOff(run, id, about);
       }),
     tick: (i) => today.did(list().items[i].id),
@@ -61,10 +64,10 @@ export function createToday({ state, ui, now, date, update, record }, { anki, go
       if (news) go("done");
     },
 
-    /** A sign of you on a screen where you study: the clock runs. */
+    /** A sign of you: the clock runs on a screen where you study, and stops on any other. */
     notice() {
-      if (!WORK.includes(ui.view)) return;
       const run = begun();
+      if (!studying()) return run?.runningSince ? record(() => leave(run, time())) : undefined;
       if (!run?.runningSince || time() - run.lastActive > NOTICE_EVERY) record(() => wake(begin(), time()));
     },
     pause: () => begun() && update(() => stopClock(begun(), time())),

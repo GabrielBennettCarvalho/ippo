@@ -61,9 +61,8 @@ const ITEMS = {
 
 const attributes = ([, action, value = ""]) => `data-action="${action}" data-to="${value}" data-i="${value}"`;
 
-/** The time spent today. drawClock() in render.js keeps it going. */
-export const runClock = (run) =>
-  `<span data-run class="${run.runningSince ? "" : "paused"}" role="timer">${clock(elapsed(run, Date.now()))}</span>`;
+/** What the clock at the top says. drawClock() in render.js keeps it going. */
+export const runText = (run) => `${run.runningSince ? "Studying…" : "Paused"} ${clock(elapsed(run, Date.now()))}`;
 
 /** "Just do": opens the next thing that can be done right now. */
 export function justDo(store, run) {

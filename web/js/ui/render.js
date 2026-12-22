@@ -4,6 +4,7 @@ import { header } from "./header.js";
 import { clock } from "./html.js";
 import { hideLookup } from "./lookup.js";
 import { applyTheme } from "./theme.js";
+import { runText } from "./today.js";
 import { checkView } from "./views/check.js";
 import { doneView } from "./views/done.js";
 import { guideView } from "./views/guide.js";
@@ -79,10 +80,7 @@ export function createRenderer(store, root) {
   /** The ticking clocks, without redrawing the whole page. */
   function drawClock() {
     const run = document.querySelector("[data-run]");
-    if (run) {
-      run.textContent = clock(elapsed(state.today, Date.now()));
-      run.classList.toggle("paused", !state.today.runningSince);
-    }
+    if (run && state.today) run.textContent = runText(state.today);
     const step = activeStep(state.current);
     const el = document.querySelector("[data-timer]");
     if (!step || !el) return;
