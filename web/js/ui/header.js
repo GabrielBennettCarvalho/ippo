@@ -9,7 +9,7 @@ const ICONS = {
   moon: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
 };
 
-/** The dictionary, at hand on every screen. The Words screen has the same box, only bigger. */
+/** The dictionary, at hand on every screen. The Dictionary screen has the same box, only bigger. */
 const find = (store) => `
   <div class="find" role="search">
     <input id="search" type="text" autocomplete="off" aria-label="Look up a word in English or Japanese" placeholder="Look up English or Japanese" value="${esc(store.ui.query)}">
@@ -33,7 +33,7 @@ export function header(store) {
       ${ui.view === "words" ? "" : find(store)}
       ${state.today?.runningSince && !["home", "session"].includes(ui.view) ? `<button class="run-chip" data-action="to-list" aria-label="Back to today's list">${runClock(state.today)}</button>` : ""}
       <nav>
-        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("tests", "Tests")}${link("words", "Words")}${link("settings", "Settings")}
+        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("tests", "Tests")}${link("words", "Dictionary")}${link("settings", "Settings")}
         <span class="anki-dot ${a}" title="${label}" role="status" aria-label="${label}"><i></i>Anki</span>
         <button class="icon" data-action="theme" aria-label="${dark ? "Switch to light mode" : "Switch to dark mode"}" title="${dark ? "Light mode" : "Dark mode"}">${dark ? ICONS.sun : ICONS.moon}</button>
       </nav>

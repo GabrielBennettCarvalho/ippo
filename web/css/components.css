@@ -134,5 +134,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .lookup-how { margin-top: 2px; font-size: 13px; color: var(--shu); }
 .lookup ol { margin: 8px 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.45; }
 .lookup ol li:only-child { list-style: none; margin-left: -20px; }
-.lookup-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lookup-foot small { color: var(--ink-2); }
+.lookup-kind { font-size: 13px; color: var(--ink-2); }
+.lookup-kind:empty { display: none; }

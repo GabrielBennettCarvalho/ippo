@@ -1,7 +1,7 @@
 // The word popup: click a Japanese word, or right-click it anywhere (buttons included).
 import { isJapanese } from "../domain/japanese/text.js";
 import { lookup } from "../domain/japanese/dictionary.js";
-import { isSaved, romajiOf } from "../domain/words.js";
+import { romajiOf } from "../domain/words.js";
 import { esc } from "./html.js";
 import { readGloss } from "./gloss.js";
 
@@ -60,30 +60,19 @@ export function hideLookup() {
   globalThis.CSS?.highlights?.delete("lookup");
 }
 
-function show(entry, range, { state, words }) {
+function show(entry, range, { settings }) {
   hideLookup();
   box = document.createElement("div");
   box.className = "lookup";
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", `${entry.word}, dictionary`);
-  const draw = () => {
-    const saved = isSaved(state.saved, entry);
-    const latin = romajiOf(entry, state.settings);
-    box.innerHTML = `
+  const latin = romajiOf(entry, settings);
+  box.innerHTML = `
       <p class="lookup-word"><b lang="ja">${esc(entry.word)}</b>${entry.reading ? `<span lang="ja">${esc(entry.reading)}</span>` : ""}</p>
       ${latin ? `<p class="romaji">${esc(latin)}</p>` : ""}
       ${entry.how?.length ? `<p class="lookup-how">${esc(entry.how.join(" · "))}</p>` : ""}
       <ol>${entry.meanings.map((m) => `<li>${esc(m)}</li>`).join("")}</ol>
-      <div class="lookup-foot">
-        <small>${esc(entry.kind || "")}</small>
-        <button type="button" class="btn sm ${saved ? "ghost" : "primary"}">${saved ? "Remove" : "Save word"}</button>
-      </div>`;
-    box.querySelector("button").onclick = () => {
-      words.toggle(entry);
-      draw();
-    };
-  };
-  draw();
+      <p class="lookup-kind">${esc(entry.kind || "")}</p>`;
   document.body.append(box);
 
   const at = range.getBoundingClientRect();
@@ -101,7 +90,7 @@ export function installLookup({ state, words }) {
     if (named) {
       const range = document.createRange();
       range.selectNodeContents(named);
-      return show(readGloss(named), range, { state, words });
+      return show(readGloss(named), range, state);
     }
     let dictionary;
     try {
@@ -114,7 +103,7 @@ export function installLookup({ state, words }) {
     const start = parts.find((p) => p.node === spot.node).start;
     const found = lookup(dictionary, text, start + spot.offset);
     if (!found) return hideLookup();
-    show(found.entry, rangeFor(parts, found.start, found.end), { state, words });
+    show(found.entry, rangeFor(parts, found.start, found.end), state);
     words.markUsed();
   };
 
@@ -125,8 +114,7 @@ export function installLookup({ state, words }) {
   };
 
   document.addEventListener("click", (event) => {
-    // Not contains(): the Save button replaces itself before the click gets here.
-    if (box && event.composedPath().includes(box)) return;
+    if (box?.contains(event.target)) return;
     hideLookup();
     if (!event.target.isConnected || event.target.closest("button, a, input, select, label")) return;
     const spot = japaneseUnder(event);

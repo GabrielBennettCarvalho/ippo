@@ -63,11 +63,6 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
     "next-lesson": () => grammar.leaveCheck("guide"),
     again: () => grammar.again(),
 
-    keep(el) {
-      words.toggle(ui.results[Number(el.dataset.i)]);
-      renderer.drawResults();
-      if (ui.view !== "words") document.getElementById("search").focus(); // the results under the box only show while you're in it
-    },
     "copy-progress": async (el) => (el.textContent = (await transfer.copy()) ? "Copied" : "Couldn't copy"),
     async "paste-progress"() {
       const copied = await transfer.copied();
@@ -77,7 +72,6 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
       transfer.replace(copied);
       anki.refresh({ connect: true });
     },
-    forget: (el) => words.toggle({ word: el.dataset.word, reading: el.dataset.reading }),
   };
 
   // a field's name → what changing it does

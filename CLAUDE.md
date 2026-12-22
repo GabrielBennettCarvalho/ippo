@@ -34,7 +34,7 @@ web/
       reading.js  the bookmark in the guide
       check.js    the test after a lesson
       choices.js  multiple choice
-      words.js    the saved-word list
+      words.js    how a word is shown
       english.js  what an English search is really about: "went" is go
       random.js   shuffle
       markup.js   a sentence without its HTML tags

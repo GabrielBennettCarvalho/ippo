@@ -24,7 +24,7 @@ const cat = { word: "猫", reading: "ねこ", meaning: "cat", meanings: ["cat"] 
 function filled() {
   const store = createStore({ read: () => ({}), write() {} }, now);
   const { state, ui } = store;
-  Object.assign(state, { saved: [cat], grammarIndex: 6, current: newSession(60, dateKey(now()), false) });
+  Object.assign(state, { grammarIndex: 6, current: newSession(60, dateKey(now()), false) });
   state.days["2026-12-16"] = { sessions: [{ length: 30, exp: 30 }] };
   Object.assign(ui.anki, { status: "ok", decks: ["Kaishi"], due: { review: 1, learn: 2, fresh: 3 }, reviewed: 3 });
   ui.lessons[6] = { parts: Array(4).fill({ title: "Part", words: "", html: "<p>Text</p>" }) };

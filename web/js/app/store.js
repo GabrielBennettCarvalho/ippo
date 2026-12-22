@@ -20,7 +20,6 @@ export const DEFAULTS = {
   knownOn: {}, // "2026-12-18": how many that were, to see your pace
   chapter: 0, // roadmap chapters cleared so far; never goes back down
   reached: [], // milestones celebrated; null in a save from before there were any
-  saved: [], // words kept from the dictionary: [{ word, reading, meanings }]
   lookedUp: false,
   days: {}, // "2026-12-18": { sessions: [{ length, timed, exp, cards }], notes: [] }; cards: reviews that day so far, if Anki could say
   current: null, // the session in progress
