@@ -1,7 +1,7 @@
 // Keeps up with today's plan. Nothing has to be started: reading, speaking, tests and Anki all count by themselves.
 import { LESSONS } from "../../data/guide/index.js";
 import { SAVE_CLOCK_EVERY, stopClock } from "../domain/session.js";
-import { activeItem, dropCheck, hasOpen, isEarned, leave, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../domain/today.js";
+import { activeItem, dropCheck, fillRun, hasOpen, isEarned, leave, newRun, newsOf, rest, runOf, settleRun, stampRun, swapExtra, tickOff, wake } from "../domain/today.js";
 import { SCREENS } from "./navigation.js";
 
 const NOTICE_EVERY = 5_000; // ms; a moving mouse would otherwise save all the time
@@ -34,7 +34,9 @@ export function createToday({ state, ui, now, date, update, record }, { anki, go
     update(() => {
       const run = begin();
       what?.(run);
-      settleRun(state, run, LESSONS, ankiToday(ui), time());
+      // A session stamps the day itself when it ends. Two stamps for the same work would count it twice.
+      if (ui.view === "session") fillRun(state, run, LESSONS, ankiToday(ui));
+      else settleRun(state, run, LESSONS, ankiToday(ui), time());
     });
     if (ui.view === "home") today.celebrate();
   }
@@ -58,6 +60,7 @@ export function createToday({ state, ui, now, date, update, record }, { anki, go
       if (!run) return;
       let news;
       update(() => {
+        stampRun(state, run, time()); // earned in a session that was stopped
         news = newsOf(state, run, LESSONS);
         if (news) ui.last = news;
       });

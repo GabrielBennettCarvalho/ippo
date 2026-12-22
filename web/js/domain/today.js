@@ -154,11 +154,16 @@ export function stampRun(state, run, now) {
   Object.assign(state.days[run.date].sessions[run.session], { length: minutes, timed, exp: minutes });
 }
 
-/** Ticks off what Anki saw, adds the next thing when the list runs out, and stamps. */
-export function settleRun(state, run, lessons, anki, now) {
+/** Ticks off what Anki saw and adds the next thing when the list runs out. */
+export function fillRun(state, run, lessons, anki) {
   const cards = run.items.find((i) => i.id === "anki" && !i.done);
   if (cards && anki && (anki.reviewed >= cards.goal || (anki.reviewed > 0 && anki.left === 0))) tickOff(run, "anki");
   if (!activeItem(run)) run.items.push(another(run, state, lessons, anki));
+}
+
+/** The same, and stamps the day if that earned it. */
+export function settleRun(state, run, lessons, anki, now) {
+  fillRun(state, run, lessons, anki);
   stampRun(state, run, now);
 }
 
@@ -168,7 +173,7 @@ export function newsOf(state, run, lessons) {
   if (exp <= 0) return null;
   const total = totalExp(state.days);
   const isUp = levelFor(total).level > levelFor(total - exp).level || cleared(state, lessons) > state.chapter || newMilestones(state, lessons).length > 0;
-  if (run.told && !isUp) return null;
+  if ((run.told || run.session > 0) && !isUp) return null; // the day's stamp was shown already, here or by a session
   const told = tell(state, lessons, { exp, learned: run.learned, firstToday: run.told === 0 && run.session === 0 });
   run.told += exp;
   run.learned = [];

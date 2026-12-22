@@ -248,6 +248,35 @@ test("saying you know hiragana: no lesson, no test, no fuss, and it can be taken
   assert.equal(ui.view, "check");
 });
 
+test("a session that finishes the day's plan too: one stamp, and Home goes home", async () => {
+  const app = ippo({ grammarIndex: 6, grammarPart: 0, checks: upTo(6) });
+  const { state, ui } = app;
+  await app.anki.refresh({ connect: true });
+  app.cards.reviewed = 10;
+  app.session.start(30);
+  await app.today.poll();
+  app.session.finishStep("done");
+  await settled();
+  app.grammar.turnPage(1);
+  app.session.finishStep("done");
+  await settled();
+  for (let i = 0; i < 3; i++) app.speaking.next();
+  assert.deepEqual([ui.view, ui.last.exp, ui.last.firstToday], ["done", 30, true]);
+  assert.ok(state.today.items.slice(0, 3).every((i) => i.done));
+  app.navigation.go("home");
+  assert.deepEqual([ui.view, state.days["2026-12-18"].sessions.length], ["home", 1]);
+});
+
+test("a plan finished in a session you then stop still gets its stamp", async () => {
+  const app = ippo({ grammarIndex: 6, grammarPart: 0, checks: upTo(6) });
+  app.session.start(30);
+  for (const id of ["anki", "read", "speak"]) app.today.did(id);
+  assert.deepEqual(app.state.days, {});
+  app.session.drop();
+  app.navigation.go("home");
+  assert.deepEqual([app.ui.view, app.state.days["2026-12-18"].sessions.length], ["done", 1]);
+});
+
 test("the clock only runs on screens where you study", () => {
   const app = ippo({ grammarIndex: 6 });
   app.navigation.go("guide");
