@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSpeaking } from "../../public/js/app/speaking.js";
-import { createStore } from "../../public/js/app/store.js";
-import { createNavigation } from "../../public/js/app/navigation.js";
-import { createAnki } from "../../public/js/app/anki.js";
-import { createGrammar } from "../../public/js/app/grammar.js";
-import { createSession } from "../../public/js/app/session.js";
-import { createToday } from "../../public/js/app/today.js";
-import { LESSONS } from "../../public/data/guide/index.js";
+import { createSpeaking } from "../../web/js/app/speaking.js";
+import { createStore } from "../../web/js/app/store.js";
+import { createNavigation } from "../../web/js/app/navigation.js";
+import { createAnki } from "../../web/js/app/anki.js";
+import { createGrammar } from "../../web/js/app/grammar.js";
+import { createSession } from "../../web/js/app/session.js";
+import { createToday } from "../../web/js/app/today.js";
+import { LESSONS } from "../../web/data/guide/index.js";
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 

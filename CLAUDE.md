@@ -12,11 +12,13 @@ npm test      # node --test, no browser needed
 
 ## Where things go
 
-Everything the browser gets is in `public/`. The code is four layers plus one file that wires them.
+Everything the browser gets is in `web/`, the server is in `api/`. The browser code is four layers plus one file that wires them.
 `test/architecture.test.js` fails when an import breaks the rules below.
 
 ```
-public/
+api/
+  server.js       serves web/. Accounts and saved progress will go in this folder.
+web/
   index.html
   css/            base.css (tokens, resets) · components.css · views.css
   data/           generated, never edited by hand
@@ -24,7 +26,7 @@ public/
     dict/         JMdict (CC BY-SA)
   js/
     main.js       creates the pieces, hands them to each other, starts the timers. No logic.
-    core/         the rules: what ippo knows, without a browser
+    domain/       the rules: what ippo knows, without a browser
       today.js    today's plan: what's on the list, its clock, when it earns the stamp
       session.js  recipes, steps, the step clock, what a session earns
       progress.js levels, chapters, when a lesson counts as learned
@@ -47,31 +49,34 @@ public/
       header.js · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
       speaking.js (one sentence to say) · tests.js (a test in a list) · today.js (today's list) · calendar.js
       views/      one file per screen
-test/             mirrors public/js/
+docs/
+  ROADMAP.md      ideas for later
+test/             mirrors web/js/
 tools/            build_guide.py, build_dict.py
-.github/workflows/pages.yml   tests, then puts public/ on GitHub Pages
+.github/workflows/pages.yml   tests, then puts web/ on GitHub Pages
 ```
 
 ## Dependencies point inward
 
 ```
-main → ui → app → core
-main → io → core
+main → ui → app → domain
+main → io → domain
 ```
 
 | Layer | May import | Must not use |
 |---|---|---|
-| `core/` | `core/` | DOM, `fetch`, `localStorage`, `Date.now()`, `new Date()` without arguments |
-| `app/` | `core/`, `app/`, lesson list in `data/` | DOM, `fetch`, `localStorage`, `confirm`, anything in `ui/` or `io/` |
-| `io/` | `core/`, `io/` | state, anything in `app/` or `ui/` |
-| `ui/` | `core/`, `app/`, `ui/`, lesson list in `data/` | `fetch`, `localStorage`, anything in `io/` |
+| `domain/` | `domain/` | DOM, `fetch`, `localStorage`, `Date.now()`, `new Date()` without arguments |
+| `app/` | `domain/`, `app/`, lesson list in `data/` | DOM, `fetch`, `localStorage`, `confirm`, anything in `ui/` or `io/` |
+| `io/` | `domain/`, `io/` | state, anything in `app/` or `ui/` |
+| `ui/` | `domain/`, `app/`, `ui/`, lesson list in `data/` | `fetch`, `localStorage`, anything in `io/` |
 | `main.js` | everything | logic |
 
 - When an inner layer needs something from outside, **pass it in**; don't import outward. `app/` gets
-  its `io/` modules from `main.js`, `core/` gets dates and lesson lists as arguments. That is
+  its `io/` modules from `main.js`, `domain/` gets dates and lesson lists as arguments. That is
   what lets tests run without a browser.
+- `web/` and `api/` don't import from each other. They only talk over HTTP.
 - No import cycles. If two files need each other, the shared part belongs in a third, further in.
-- If a rule can be stated without saying "screen", "click" or "Anki answered", it goes in `core/`.
+- If a rule can be stated without saying "screen", "click" or "Anki answered", it goes in `domain/`.
 
 ## Patterns in use
 
@@ -83,7 +88,7 @@ Reuse these before inventing another way.
 - **Saving without drawing.** `record(fn)` changes and saves but doesn't notify. Only where a redraw would
   replace what someone is touching: the ticking clock, the lookup popup, the search box (it would interrupt
   typing Japanese) and the opening and closing of the lesson list.
-- **A kind of thing on today's list is one entry per layer too:** how it's picked in `KINDS` in `core/today.js`,
+- **A kind of thing on today's list is one entry per layer too:** how it's picked in `KINDS` in `domain/today.js`,
   its wording and buttons in `ITEMS` in `ui/today.js`. Whatever gets it done calls `today.did(id)`;
   nothing has to be started first.
 - **Typing Japanese.** The search box is on every screen, so drawing waits while a word is being composed.
@@ -91,7 +96,7 @@ Reuse these before inventing another way.
   and only ever up.
 - **Tables instead of `if` chains.** Screens, actions, settings fields and step kinds are each an object
   keyed by id. Adding one means adding an entry, not another branch.
-- **A step is one entry per layer:** its title and timing in `core/session.js`, its `enter`/`leave` in
+- **A step is one entry per layer:** its title and timing in `domain/session.js`, its `enter`/`leave` in
   `app/session.js`, its body in `STEP_BODIES` in `ui/steps.js`. Never test `step.id === "…"` anywhere else.
 - **Adapters.** Each file in `io/` turns an outside format into ippo's own. AnkiConnect names such as
   `review_count` stay inside `io/anki.js`.
@@ -108,7 +113,7 @@ Use plain functions and objects. No classes, base types or event buses unless so
 - Extract to the innermost layer that fits, under a name that says what it is.
   No `utils.js`, `helpers.js` or `common.js`.
 - An extraction that needs flags to serve its callers is two things. Put it back.
-- Look in these before writing your own: `core/japanese/text.js` (is this Japanese?), `core/random.js`,
+- Look in these before writing your own: `domain/japanese/text.js` (is this Japanese?), `domain/random.js`,
   `ui/html.js` (`esc`, number and time formats), `ui/components.js` (progress bar, word line, outside link,
   button), `ui/gloss.js` (writes **and** reads `data-gloss`).
 - CSS: colors, fonts and radii come from tokens in `base.css`. Shared looks are a class in `components.css`.
@@ -132,6 +137,6 @@ Use plain functions and objects. No classes, base types or event buses unless so
 
 ## Before calling it done
 
-1. `npm test` passes. New rules in `core/` and `app/` come with a test.
+1. `npm test` passes. New rules in `domain/` and `app/` come with a test.
 2. Anything visible was checked in the running app, in light and dark.
 3. `README.md`, `CREDITS.md` and this file still match the folders.

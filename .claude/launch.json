@@ -4,7 +4,7 @@
     {
       "name": "ippo",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["server.js"],
+      "runtimeArgs": ["api/server.js"],
       "port": 4321
     }
   ]

@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { buildDictionary, lookup as lookupIn, search as searchIn } from "../../../web/js/domain/japanese/dictionary.js";
+
+const read = async (path) => JSON.parse(await readFile(new URL(`../../../web/data/${path}`, import.meta.url), "utf8"));
+const dictionary = buildDictionary(await read("dict/words.json"), await read("guide/vocab.json"));
+const lookup = (text, offset) => lookupIn(dictionary, text, offset);
+const search = (query) => searchIn(dictionary, query);
+const word = (text, offset = 0) => lookup(text, offset)?.entry.word;
+
+test("finds plain words and their reading", () => {
+  assert.equal(word("学生"), "学生");
+  assert.equal(lookup("学生だ", 1).entry.reading, "がくせい");
+});
+
+test("undoes conjugations", () => {
+  const cases = {
+    食べる: "食べる", 食べた: "食べる", 食べない: "食べる", 食べなかった: "食べる", 食べます: "食べる",
+    食べたくない: "食べる", 食べている: "食べる", 食べられる: "食べる", 食べさせられた: "食べる",
+    飲んだ: "飲む", 飲んで: "飲む", 飲まない: "飲む", 買った: "買う", 待って: "待つ", 話して: "話す", 泳いだ: "泳ぐ",
+    書けば: "書く", 読もう: "読む", 読める: "読む", 行った: "行く", 行けなかった: "行く", 来なかった: "来る", 来ました: "来る",
+    高くない: "高い", 高かった: "高い", 忙しくて: "忙しい", 見てください: "見る",
+  };
+  for (const [text, expected] of Object.entries(cases)) assert.equal(word(text), expected, text);
+});
+
+test("finds the whole word from any character in it", () => {
+  for (let i = 0; i < 6; i++) assert.equal(word("食べなかった", i), "食べる", `position ${i}`);
+  assert.equal(word("私は学生だ", 3), "学生");
+});
+
+test("explains particles as particles, not as rare nouns", () => {
+  const r = lookup("私は学生だ", 1);
+  assert.equal(r.entry.word, "は");
+  assert.match(r.entry.kind, /particle/);
+});
+
+test("reads words the way the guide teaches them", () => {
+  assert.equal(lookup("彼は", 0).entry.reading, "かれ");
+  assert.equal(word("今日は忙しい"), "今日");
+  assert.equal(lookup("田中さん", 0).entry.reading, "たなか");
+});
+
+test("ignores text that isn't Japanese", () => {
+  assert.equal(lookup("hello", 1), null);
+  assert.equal(lookup("「は」", 0), null);
+});
+
+test("searches in both languages", () => {
+  assert.equal(search("eat")[0].word, "食べる");
+  assert.equal(search("たべる")[0].word, "食べる");
+  assert.equal(search("friend")[0].word, "友達");
+});
+
+test("searches in romaji, however the long vowels are typed", () => {
+  for (const query of ["taberu", "Taberu"]) assert.equal(search(query)[0].word, "食べる");
+  assert.ok(search("tabe").slice(0, 3).some((e) => e.word === "食べる")); // half typed
+  for (const query of ["toukyou", "tokyo", "tōkyō"]) assert.ok(search(query).some((e) => e.reading === "とうきょう"), query);
+  assert.ok(["neko", "mizu", "tomodachi"].every((q, i) => search(q)[0].word === ["猫", "水", "友達"][i]));
+});

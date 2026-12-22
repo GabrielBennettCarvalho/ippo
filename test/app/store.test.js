@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStore } from "../../public/js/app/store.js";
+import { createStore } from "../../web/js/app/store.js";
 
 const memory = (saved) => ({
   saved,

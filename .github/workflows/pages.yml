@@ -1,4 +1,4 @@
-# Puts public/ online at https://gabrielbennettcarvalho.github.io/ippo/ after every push to main,
+# Puts web/ online at https://gabrielbennettcarvalho.github.io/ippo/ after every push to main,
 # if the tests pass. There's nothing to build.
 name: Pages
 
@@ -33,6 +33,6 @@ jobs:
       - run: npm test
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: public
+          path: web
       - id: publish
         uses: actions/deploy-pages@v5

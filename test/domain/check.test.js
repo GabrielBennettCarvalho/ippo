@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { LESSONS } from "../../web/data/guide/index.js";
+import { choose, isOver, newCheck, nextQuestion, recordCheck, withoutOldCheck } from "../../web/js/domain/check.js";
+import { choices } from "../../web/js/domain/choices.js";
+import { kanaSound } from "../../web/js/domain/japanese/romaji.js";
+
+const lesson = { title: "Adjectives", examples: 5 };
+const examples = [["猫だ。", "Is cat."], ["犬だ。", "Is dog."], ["魚だ。", "Is fish."], ["人だ。", "Is person."], ["ねこだ。", "Is cat."]];
+const DAY = "2026-12-18";
+const fresh = (more) => ({ grammarIndex: 1, checks: {}, missed: {}, ...more });
+/** Takes a test with this many wrong answers, and returns it. */
+const take = (state, date, wrong = 0) => {
+  const check = newCheck(0, lesson, examples, state, date);
+  for (const q of check.questions) {
+    const good = wrong-- <= 0;
+    if (q.options) choose(check, good ? q.right : (q.right + 1) % q.options.length);
+    nextQuestion(check, q.options ? true : good);
+  }
+  assert.ok(isOver(check));
+  return { check, learned: recordCheck(state, check, date, [lesson]) };
+};
+const pass = (...about) => take(...about).learned;
+
+test("until you pass once you pick from three, after that you say five", () => {
+  const { questions } = newCheck(0, lesson, examples, fresh(), DAY);
+  assert.equal(questions.length, 3);
+  for (const { ask, options, right } of questions) {
+    assert.equal(options.length, 3);
+    assert.ok(examples.some(([ja, en]) => ja === options[right] && en === ask));
+    // Another sentence that means the same would be a second right answer.
+    assert.equal(options.filter((o) => examples.some(([ja, en]) => ja === o && en === ask)).length, 1);
+  }
+  const say = newCheck(0, lesson, examples, fresh({ checks: { 0: ["2026-12-17"] } }), DAY).questions;
+  assert.equal(say.length, 5);
+  assert.ok(say.every((q) => q.answer && !q.options));
+});
+
+test("a reply comes with what it answers, picked or said", () => {
+  const before = [["アリスは学生？", "Is Alice student?"]];
+  const replies = [["うん、学生。", "Yeah, I am.", before], ["人だ。", "Is person."], ["猫だ。", "Is cat."]];
+  for (const checks of [{}, { 0: ["2026-12-17"] }])
+    for (const { ask, before: shown } of newCheck(0, lesson, replies, fresh({ checks }), DAY).questions)
+      assert.deepEqual(shown, ask === "Yeah, I am." ? before : undefined);
+});
+
+test("every reply in the guide that starts with yes or no has the line before it", async () => {
+  for (const [i, { title }] of LESSONS.entries()) {
+    const { examples } = JSON.parse(readFileSync(new URL(`../../web/data/guide/${String(i).padStart(2, "0")}.json`, import.meta.url)));
+    assert.equal(examples.length, LESSONS[i].examples, title);
+    for (const [ja, en, before] of examples) if (/^(うん|ううん)、/.test(ja)) assert.ok(before?.length, `${title}: ${en}`);
+  }
+});
+
+test("the kana lessons ask for sounds", () => {
+  for (const title of ["Hiragana", "Katakana"]) {
+    const { questions } = newCheck(1, { title, examples: 0 }, [], fresh(), DAY);
+    assert.equal(questions.length, 8);
+    for (const { ask, options, right } of questions) assert.equal(options[right], kanaSound(ask));
+  }
+  assert.deepEqual(["は", "ヌ", "ん"].map(kanaSound), ["ha", "nu", "n"]);
+});
+
+test("two good days make a lesson learned, and a miss doesn't count", () => {
+  const state = fresh();
+  assert.equal(pass(state, "2026-12-17", 1), false);
+  assert.deepEqual([state.checks, state.missed[0].on, state.missed[0].asks.length], [{}, "2026-12-17", 1]);
+  assert.equal(pass(state, "2026-12-18"), false);
+  assert.deepEqual([state.checks, state.missed], [{ 0: ["2026-12-18"] }, {}]);
+  assert.equal(pass(state, "2026-12-19"), true);
+  assert.equal(pass(state, "2026-12-26"), false); // learned already, so it's not news
+  assert.equal(state.checks[0].length, 3);
+});
+
+test("only the first test of the day counts, the rest is practice", () => {
+  const state = fresh();
+  assert.equal(take(state, DAY, 1).check.practice, false);
+  const after = structuredClone(state);
+  assert.equal(take(state, DAY).check.practice, true);
+  assert.deepEqual(state, after);
+  take(state, "2026-12-19");
+  take(state, "2026-12-19", 2); // practice after a pass doesn't spoil it
+  assert.deepEqual([state.checks, state.missed], [{ 0: ["2026-12-19"] }, {}]);
+});
+
+test("what you missed is asked again the next time", () => {
+  const many = Array.from({ length: 40 }, (_, i) => [`${i}だ。`, `Is ${i}.`]);
+  const asks = ["Is 7.", "Is 23."];
+  for (const checks of [{}, { 0: ["2026-12-16"] }]) {
+    const { questions } = newCheck(0, lesson, many, fresh({ checks, missed: { 0: { on: "2026-12-17", asks } } }), DAY);
+    assert.ok(asks.every((ask) => questions.some((q) => q.ask === ask)));
+  }
+  const kana = newCheck(0, { title: "Hiragana", examples: 0 }, [], fresh({ missed: { 0: { on: "2026-12-17", asks: ["ぬ"] } } }), DAY);
+  assert.ok(kana.questions.some((q) => q.ask === "ぬ"));
+});
+
+test("a second click doesn't change the answer", () => {
+  const check = newCheck(0, lesson, examples, fresh(), DAY);
+  const { right } = check.questions[0];
+  choose(check, right);
+  choose(check, (right + 1) % 3);
+  assert.deepEqual([check.picked, check.missed], [right, []]);
+});
+
+test("choices never hold the answer twice", () => {
+  const { options, right } = choices("a", ["a", "a", "b", "c", "c", "d"]);
+  assert.deepEqual([options.length, new Set(options).size, options[right]], [3, 3, "a"]);
+  assert.equal(choices("a", ["a"]).options.length, 1);
+});
+
+test("a test begun with an older version is dropped", () => {
+  assert.equal(withoutOldCheck({ check: { questions: [["猫だ。", "It's a cat."]] } }).check, null);
+  const counted = { questions: [{ ask: "It's a cat.", answer: "猫だ。" }], at: 0, missed: 1 }; // the one after only counted misses
+  assert.equal(withoutOldCheck({ check: counted }).check.missed.length, 1);
+});

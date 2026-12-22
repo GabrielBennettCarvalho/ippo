@@ -57,14 +57,26 @@ them better than the old scheduler.
 
 ## The code
 
-It's plain JavaScript: `server.js` serves the files in `public/`, and there's nothing to build.
-[CLAUDE.md](CLAUDE.md) explains how it's organized and [ROADMAP.md](ROADMAP.md) has the ideas for later. To run the tests:
+It's plain JavaScript, and there's nothing to build.
+
+| Folder | What's in it |
+|---|---|
+| `web/` | The app: everything the browser gets |
+| `web/js/domain/` | The rules of studying: tests, levels, today's plan |
+| `web/js/app/` | What you can do in the app |
+| `web/js/io/` | Saving, Anki, files and sound |
+| `web/js/ui/` | The screens |
+| `web/data/` | The lessons and the dictionary |
+| `api/` | The server |
+| `docs/` | [Ideas for later](docs/ROADMAP.md) |
+| `test/` | The tests |
+| `tools/` | The scripts that make `web/data/` |
+
+[CLAUDE.md](CLAUDE.md) has the rules the code follows. To run the tests:
 
 ```powershell
 npm test
 ```
-
-The lessons and the dictionary in `public/data/` are made by the scripts in `tools/`.
 
 ## Credits
 

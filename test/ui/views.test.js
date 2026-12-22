@@ -1,22 +1,22 @@
 // Draws every screen and every step once, which finds a missing import or a value that isn't there.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStore } from "../../public/js/app/store.js";
-import { dateKey, newSession, STEPS } from "../../public/js/core/session.js";
-import { CHAPTERS } from "../../public/js/core/progress.js";
-import { newRun } from "../../public/js/core/today.js";
-import { LESSONS } from "../../public/data/guide/index.js";
-import { checkView } from "../../public/js/ui/views/check.js";
-import { doneView } from "../../public/js/ui/views/done.js";
-import { guideView } from "../../public/js/ui/views/guide.js";
-import { homeView } from "../../public/js/ui/views/home.js";
-import { roadmapView } from "../../public/js/ui/views/roadmap.js";
-import { sessionView } from "../../public/js/ui/views/session.js";
-import { settingsView } from "../../public/js/ui/views/settings.js";
-import { speakView } from "../../public/js/ui/views/speak.js";
-import { testsView } from "../../public/js/ui/views/tests.js";
-import { wordsView } from "../../public/js/ui/views/words.js";
-import { STEP_BODIES } from "../../public/js/ui/steps.js";
+import { createStore } from "../../web/js/app/store.js";
+import { dateKey, newSession, STEPS } from "../../web/js/domain/session.js";
+import { CHAPTERS } from "../../web/js/domain/progress.js";
+import { newRun } from "../../web/js/domain/today.js";
+import { LESSONS } from "../../web/data/guide/index.js";
+import { checkView } from "../../web/js/ui/views/check.js";
+import { doneView } from "../../web/js/ui/views/done.js";
+import { guideView } from "../../web/js/ui/views/guide.js";
+import { homeView } from "../../web/js/ui/views/home.js";
+import { roadmapView } from "../../web/js/ui/views/roadmap.js";
+import { sessionView } from "../../web/js/ui/views/session.js";
+import { settingsView } from "../../web/js/ui/views/settings.js";
+import { speakView } from "../../web/js/ui/views/speak.js";
+import { testsView } from "../../web/js/ui/views/tests.js";
+import { wordsView } from "../../web/js/ui/views/words.js";
+import { STEP_BODIES } from "../../web/js/ui/steps.js";
 
 const now = () => new Date();
 const cat = { word: "猫", reading: "ねこ", meaning: "cat", meanings: ["cat"] };

@@ -1,27 +1,27 @@
-// Reads the imports in public/js and fails when one breaks the table in CLAUDE.md.
+// Reads the imports in web/js and fails when one breaks the table in CLAUDE.md.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, posix, sep } from "node:path";
 
-const publicDir = fileURLToPath(new URL("../public", import.meta.url));
-const files = readdirSync(join(publicDir, "js"), { recursive: true })
+const webDir = fileURLToPath(new URL("../web", import.meta.url));
+const files = readdirSync(join(webDir, "js"), { recursive: true })
   .filter((f) => f.endsWith(".js"))
   .map((f) => `js/${f.split(sep).join("/")}`);
 
 /** Code without comments, so a word in an explanation isn't taken for its use. */
-const code = (file) => readFileSync(join(publicDir, file), "utf8").replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "");
+const code = (file) => readFileSync(join(webDir, file), "utf8").replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "");
 const importsOf = (file) =>
   [...code(file).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)].map((m) => posix.join(posix.dirname(file), m[1]));
-const layerOf = (file) => file.match(/^js\/(core|app|io|ui)\//)?.[1] ?? (file.startsWith("data/") ? "data" : "top");
+const layerOf = (file) => file.match(/^js\/(domain|app|io|ui)\//)?.[1] ?? (file.startsWith("data/") ? "data" : "top");
 
 const BROWSER = /\b(document|window|localStorage|fetch|matchMedia|confirm|alert)\b\s*[.(]/;
 const LAYERS = {
-  core: { may: ["core"], never: [BROWSER, /\bDate\.now\(/, /\bnew Date\(\s*\)/] },
-  app: { may: ["core", "app", "data"], never: [BROWSER] },
-  io: { may: ["core", "io"], never: [] },
-  ui: { may: ["core", "app", "ui", "data"], never: [/\b(localStorage|fetch)\b\s*[.(]/] },
+  domain: { may: ["domain"], never: [BROWSER, /\bDate\.now\(/, /\bnew Date\(\s*\)/] },
+  app: { may: ["domain", "app", "data"], never: [BROWSER] },
+  io: { may: ["domain", "io"], never: [] },
+  ui: { may: ["domain", "app", "ui", "data"], never: [/\b(localStorage|fetch)\b\s*[.(]/] },
 };
 
 for (const [layer, { may, never }] of Object.entries(LAYERS)) {
@@ -43,7 +43,7 @@ test("no import cycles", () => {
 
 test("addresses don't start at the root, since GitHub Pages serves ippo from /ippo/", () => {
   for (const file of files) assert.doesNotMatch(code(file), /["'`(]\/(data|js|css)\//, file);
-  assert.doesNotMatch(readFileSync(join(publicDir, "index.html"), "utf8"), /(src|href)="\//);
+  assert.doesNotMatch(readFileSync(join(webDir, "index.html"), "utf8"), /(src|href)="\//);
 });
 
 test("main.js is the only file outside the layers", () => {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStore } from "../../public/js/app/store.js";
-import { createTransfer } from "../../public/js/app/transfer.js";
+import { createStore } from "../../web/js/app/store.js";
+import { createTransfer } from "../../web/js/app/transfer.js";
 
 const now = () => new Date(2026, 11, 18);
 const browser = (saved, clipboard) => {

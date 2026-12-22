@@ -15,7 +15,7 @@ from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "public" / "data" / "guide"
+OUT = Path(__file__).resolve().parent.parent / "web" / "data" / "guide"
 VOID = {"br", "hr", "img"}
 KEEP = {"p", "ul", "li", "table", "caption", "tr", "th", "td", "strong", "em", "h4"}
 JP = r"\u3000-\u30ff\u3400-\u9fff\uff00-\uffef"
