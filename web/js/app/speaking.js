@@ -1,6 +1,6 @@
 // Saying sentences out loud: which ones, and going through them.
 import { LESSONS } from "../../data/guide/index.js";
-import { choices } from "../domain/choices.js";
+import { meaningChoices } from "../domain/choices.js";
 import { withoutTags } from "../domain/markup.js";
 import { shuffle } from "../domain/random.js";
 
@@ -30,9 +30,7 @@ export function createSpeaking({ state, ui, update }, { cards, play, loadLesson,
       const { deck } = state.settings;
       let list = deck ? await cards.sentencesToSay(deck).catch(() => []) : [];
       if (!list.length) list = await fromLessons().catch(() => []);
-      // What the others mean are the wrong answers to "What do you understand?"
-      const meanings = list.map((c) => c.translation);
-      const three = list.slice(0, SENTENCES).map((c) => ({ ...c, ...choices(c.translation, meanings), picked: null }));
+      const three = list.slice(0, SENTENCES).map((c) => ({ ...c, ...meaningChoices(c, list), picked: null }));
       if (ui.speaking === mine) update(() => (mine.cards = three));
     },
     async listen() {

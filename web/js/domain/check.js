@@ -1,9 +1,10 @@
 // The test after a lesson. Until you pass it once you pick the right answer, after that you say it yourself.
 // A question is { ask, answer } to say, or { ask, options, right } to pick from. A reply also has `before`:
 // the lines it answers, [Japanese, English], since "Yeah, I am" could be about anything.
-import { choices } from "./choices.js";
+import { choices, closest } from "./choices.js";
 import { kanaSound, KANA } from "./japanese/romaji.js";
 import { withoutTags } from "./markup.js";
+import { plainEnglish } from "./meaning.js";
 import { QUESTIONS, isLearned, kanaOf, wasTested } from "./progress.js";
 import { shuffle } from "./random.js";
 
@@ -49,10 +50,8 @@ const letters = (html) => new Set(withoutTags(html));
  * so it takes the grammar to tell them apart and not just one known word.
  */
 const toPick = (examples) => ([ja, en, before]) => {
-  const own = letters(ja);
-  const shared = (other) => [...letters(other)].filter((c) => own.has(c)).length;
-  const others = examples.filter(([, e]) => e !== en).map(([j]) => j);
-  return { ask: en, before, ...choices(ja, others.sort((a, b) => shared(b) - shared(a)).slice(0, 4)) };
+  const others = examples.filter(([, e]) => plainEnglish(e) !== plainEnglish(en)).map(([j]) => j);
+  return { ask: en, before, ...choices(ja, closest(ja, others, letters, 4)) };
 };
 const toSay = ([ja, en, before]) => ({ ask: en, before, answer: ja });
 

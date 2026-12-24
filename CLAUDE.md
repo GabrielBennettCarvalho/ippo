@@ -34,11 +34,12 @@ web/
       reading.js  the bookmark in the guide
       check.js    the test after a lesson
       choices.js  multiple choice
+      meaning.js  an English sentence in another tense or with "not", and whether two mean the same
       words.js    how a word is shown
       english.js  what an English search is really about: "went" is go
       random.js   shuffle
       markup.js   a sentence without its HTML tags
-      japanese/   text.js · romaji.js · dates.js · conjugation.js · dictionary.js
+      japanese/   text.js · romaji.js · dates.js · conjugation.js · ending.js · dictionary.js
     app/          what the user can do: changes state, calls the outside world
       store.js    state, defaults, loading older saves, update/subscribe
       today.js · session.js · grammar.js · speaking.js · anki.js · words.js · settings.js · navigation.js
