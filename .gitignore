@@ -5,3 +5,6 @@ Thumbs.db
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Notes for Claude, kept out of the public repository
+HANDOFF.md
