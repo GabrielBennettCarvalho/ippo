@@ -157,18 +157,23 @@ export function mainWords(english) {
   return new Set(words.map((word) => (PASTS.get(word) ?? DOES.get(word))?.base ?? word.replace(/(?<=[^s]{2})s$/, "")));
 }
 
-const isNegative = (english) => /\bnot?\b|n't\b|cannot/i.test(english);
-const isPast = (english) => plainEnglish(english).split(" ").some((word) => /^(?:was|were|wasn't|weren't|did|didn't|could|couldn't)$/.test(word) || PASTS.has(word));
+export const isNegative = (english) => /\bnot?\b|n't\b|cannot/i.test(english);
+export const isPast = (english) => plainEnglish(english).split(" ").some((word) => /^(?:was|were|wasn't|weren't|did|didn't|could|couldn't)$/.test(word) || PASTS.has(word));
 
 const isSame = (a, b) => a.size === b.size && [...a].every((part) => b.has(part));
 /** Kanji and katakana: 日本に行った and 日本へ行った have the same. */
 const mainLetters = (japanese) => new Set(japanese.match(/[\u30a1-\u30fa\u3400-\u9fff]/g));
 
+/** Whether two Japanese sentences only differ in their hiragana, which is where the grammar is. */
+export function hasSameWords(a, b) {
+  const [ours, theirs] = [a, b].map(mainLetters);
+  return ours.size > 0 && isSame(ours, theirs);
+}
+
 /** Whether one could be translated as the other. Both are { sentence, translation }. Says yes when in doubt. */
 export function couldMeanTheSame(a, b) {
-  const [ours, theirs] = [a, b].map((s) => mainLetters(s.sentence));
   const [end, otherEnd] = [a, b].map((s) => ending(s.sentence));
-  if (ours.size && isSame(ours, theirs) && end && otherEnd) return end.past === otherEnd.past && end.negative === otherEnd.negative;
+  if (hasSameWords(a.sentence, b.sentence) && end && otherEnd) return end.past === otherEnd.past && end.negative === otherEnd.negative;
   return isSame(mainWords(a.translation), mainWords(b.translation))
     && isNegative(a.translation) === isNegative(b.translation) && isPast(a.translation) === isPast(b.translation);
 }

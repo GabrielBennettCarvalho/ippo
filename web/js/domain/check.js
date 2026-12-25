@@ -5,7 +5,8 @@
 import { choices, closest } from "./choices.js";
 import { kanaSound, KANA } from "./japanese/romaji.js";
 import { withoutTags } from "./markup.js";
-import { plainEnglish } from "./meaning.js";
+import { couldMeanTheSame, hasSameWords, plainEnglish } from "./meaning.js";
+import { nearSentences } from "./phrasing.js";
 import { QUESTIONS, isLearned, kanaOf, wasTested } from "./progress.js";
 import { shuffle } from "./random.js";
 
@@ -44,15 +45,32 @@ function kanaQuestions(script, missed) {
     .map((kana) => ({ ask: kana, ...choices(kanaSound(kana), sounds) }));
 }
 
-const letters = (html) => new Set(withoutTags(html));
+const letters = (text) => new Set(text);
+
+const WRONG = 2;
 
 /**
- * "Which one means “It's a cat”?" The wrong answers are the lesson's sentences most like the right one,
- * so it takes the grammar to tell them apart and not just one known word.
+ * "Which one means “It's a cat”?" The wrong answers have the same words, one with another particle and one with another
+ * ending where that's possible. Where there aren't enough of those, the lesson's sentences most like the right one fill up.
  */
-const toPick = (examples) => ([ja, en, before]) => {
-  const others = examples.filter(([, e]) => plainEnglish(e) !== plainEnglish(en)).map(([j]) => j);
-  return { ask: en, before, ...choices(ja, closest(ja, others, letters, 4)) };
+const toPick = (examples, lesson) => {
+  const all = examples.map(([ja, en]) => ({ sentence: withoutTags(ja), translation: en }));
+  return ([ja, en, before]) => {
+    const own = { sentence: withoutTags(ja), translation: en };
+    const isWrong = (s) => plainEnglish(s.translation) !== plainEnglish(en) && !couldMeanTheSame(s, own);
+    const [wrong, right] = [all.filter(isWrong), all.filter((s) => !isWrong(s))].map((some) => some.map((s) => s.sentence));
+    const sameWords = wrong.filter((s) => hasSameWords(s, own.sentence));
+    const groups = [sameWords, ...nearSentences(own.sentence, en, all.map((s) => s.sentence), lesson)]
+      .map((group) => shuffle(group.filter((s) => !right.includes(s))));
+    const near = [...new Set(oneOfEach(shuffle(groups)))].slice(0, WRONG);
+    const fill = closest(own.sentence, wrong.filter((s) => !near.includes(s)), letters, WRONG - near.length);
+    return { ask: en, before, ...choices(own.sentence, [...near, ...fill], WRONG + 1) };
+  };
+};
+/** The first of each group, then the second of each, and so on. */
+const oneOfEach = (groups) => {
+  const longest = Math.max(...groups.map((group) => group.length));
+  return Array.from({ length: longest }, (_, i) => groups.map((group) => group[i]).filter(Boolean)).flat();
 };
 const toSay = ([ja, en, before]) => ({ ask: en, before, answer: ja });
 
@@ -63,7 +81,7 @@ export function newCheck(number, lesson, examples, state, date) {
   const script = kanaOf(lesson);
   const english = ([, en]) => en;
   const sentences = () =>
-    pickSome(examples, questionCount(examples), missed, english, partOf).map(state.checks[number]?.length ? toSay : toPick(examples));
+    pickSome(examples, questionCount(examples), missed, english, partOf).map(state.checks[number]?.length ? toSay : toPick(examples, number));
   return { lesson: number, questions: script ? kanaQuestions(script, missed) : sentences(), at: 0, shown: false, picked: null, missed: [], practice };
 }
 

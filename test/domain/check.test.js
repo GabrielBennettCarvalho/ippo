@@ -37,6 +37,33 @@ test("until you pass once you pick from three, after that you say it", () => {
   assert.ok(say.every((q) => q.answer && !q.options));
 });
 
+test("knowing one word isn't enough to pick: the wrong answers have it too", () => {
+  const { examples } = JSON.parse(readFileSync(new URL("../../web/data/guide/07.json", import.meta.url)));
+  for (let i = 0; i < 20; i++) {
+    const state = fresh({ missed: { 7: { asks: ["Bob also do."] } } });
+    const { options } = newCheck(7, LESSONS[7], examples, state, DAY).questions.find((q) => q.ask === "Bob also do.");
+    assert.ok(options.every((o) => o.startsWith("ボブ")), options.join(" "));
+    assert.ok(options.includes("ボブはする。"));
+  }
+});
+
+test("every question in the guide has three different answers, and only one with that meaning", () => {
+  for (const [number, { title }] of LESSONS.entries()) {
+    const { examples } = JSON.parse(readFileSync(new URL(`../../web/data/guide/${String(number).padStart(2, "0")}.json`, import.meta.url)));
+    if (examples.length < 3) continue;
+    const plain = (html) => html.replace(/<[^>]+>/g, "");
+    for (const [ja, en] of examples) {
+      const state = fresh({ missed: { [number]: { asks: [en] } } });
+      const question = newCheck(number, LESSONS[number], examples, state, DAY).questions.find((q) => q.ask === en && q.options[q.right] === plain(ja));
+      if (!question) continue; // another one asks the same
+      const { options, right } = question;
+      assert.equal(new Set(options).size, 3, `${title}: ${options}`);
+      const alsoRight = examples.filter(([, other]) => other === en).map(([other]) => plain(other));
+      assert.deepEqual(options.filter((o, i) => i !== right && alsoRight.includes(o)), [], title);
+    }
+  }
+});
+
 test("a reply comes with what it answers, picked or said", () => {
   const before = [["アリスは学生？", "Is Alice student?"]];
   const replies = [["うん、学生。", "Yeah, I am.", before], ["人だ。", "Is person."], ["猫だ。", "Is cat."]];
