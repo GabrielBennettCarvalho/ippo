@@ -15,7 +15,7 @@ export const DEFAULTS = {
   grammarIndex: 0, // lessons finished, so also the lesson you're on
   grammarPart: 0, // bookmark inside that lesson
   checks: {}, // lesson number → the days its questions went well
-  missed: {}, // lesson number → { on, asks }: the day its last test went wrong, and what was asked then
+  missed: {}, // lesson number → { on, asks, questions }: the day its last test went wrong, and what you missed; older saves have no questions
   halfway: {}, // lesson number → its test, left before the end
   already: [], // lessons you said you know: hiragana and katakana
   known: 0, // cards you know well in the deck, as of the last time Anki was open
@@ -59,13 +59,15 @@ export function createStore(storage, now) {
   const state = read();
   const ui = {
     view: state.current ? "session" : "home",
-    scroll: null, // what the next drawing should scroll back up to: "top", "reader" or "quiz"
+    trail: [], // the screens behind this one, for the back arrow
+    scroll: null, // what the next drawing should scroll back up to: "top", "reader" or "quiz", or "back" for where you left that screen
     anki: { status: "checking", decks: [], due: null, reviewed: null },
     speaking: null, // the sentences being said: { cards, at, shown }; cards is null while they load, or { done }
     lessons: {}, // lesson number → its text, or "failed"
     guide: null, // the place you're reading at outside a session
     lessonsOpen: true,
     section: null, // the lesson list's open section; null follows the lesson on screen
+    missed: null, // the lesson whose missed questions are on screen
     query: "",
     results: [], // null while the dictionary is loading
     last: null, // what the finish screen tells about the last session

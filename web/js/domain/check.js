@@ -1,6 +1,7 @@
 // The test after a lesson. Until you pass it once you pick the right answer, after that you say it yourself.
 // A question is { ask, answer } to say, or { ask, options, right } to pick from. A reply also has `before`:
 // the lines it answers, [Japanese, English], since "Yeah, I am" could be about anything.
+// Once answered it says if that was `wrong`, and which option was `picked`.
 import { choices, closest } from "./choices.js";
 import { kanaSound, KANA } from "./japanese/romaji.js";
 import { withoutTags } from "./markup.js";
@@ -87,14 +88,20 @@ export function halfwayLessons(state) {
 export function choose(check, option) {
   if (check.shown) return;
   Object.assign(check, { picked: option, shown: true });
-  const { ask, right } = check.questions[check.at];
-  if (option !== right) check.missed.push(ask);
+  const question = check.questions[check.at];
+  Object.assign(question, { picked: option, wrong: option !== question.right });
+  if (question.wrong) check.missed.push(question.ask);
 }
 
 export function nextQuestion(check, gotIt = true) {
-  if (!gotIt) check.missed.push(check.questions[check.at].ask);
+  const question = check.questions[check.at];
+  if (!question.options) question.wrong = !gotIt; // for one you pick, that's known since you picked
+  if (!gotIt) check.missed.push(question.ask);
   Object.assign(check, { at: check.at + 1, shown: false, picked: null });
 }
+
+/** The questions that went wrong. A test begun with an older version only knows what they asked. */
+export const missedQuestions = ({ questions, missed }) => questions.filter(({ wrong, ask }) => wrong ?? missed.includes(ask));
 
 /** Writes down how a check went, unless it was practice. Returns whether that made the lesson learned. */
 export function recordCheck(state, check, date, lessons) {
@@ -103,7 +110,7 @@ export function recordCheck(state, check, date, lessons) {
   check.practice ||= wasTested(state, lesson, date); // the same test may have been open in two places
   if (check.practice) return false;
   if (missed.length) {
-    state.missed[lesson] = { on: date, asks: missed };
+    state.missed[lesson] = { on: date, asks: missed, questions: missedQuestions(check) };
     return false;
   }
   const before = isLearned(state, lessons, lesson);

@@ -6,6 +6,7 @@
   letter-spacing: -.005em; text-wrap: balance;
 }
 .h1-jp { font-size: .45em; font-weight: 400; color: var(--ink-3); margin-left: 6px; letter-spacing: .05em; }
+.back + .hello { padding-top: 14px; }
 /* ---------- home ---------- */
 .home {
   display: grid; align-items: start; gap: 48px clamp(28px, 3.6vw, 52px); padding-top: 26px;
@@ -243,7 +244,7 @@
 /* ---------- grammar reader ---------- */
 .step-grammar .step-body { padding: 2px 28px 24px; }
 /* Lessons sit at the window's edge and the text in the middle of what's left. */
-.guide-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 30px; }
+.guide-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 40px; align-items: start; padding-top: 14px; }
 .reader-head, .reader-text { width: 100%; max-width: 740px; margin: 0 auto; }
 .lessons { position: sticky; top: 24px; }
 .lessons > summary { cursor: pointer; font: 600 20px/1.4 var(--serif); }
@@ -317,6 +318,16 @@ button.option:hover { border-color: var(--ink); }
 .quiz .ask { margin: 18px 0 4px; font-size: 20px; line-height: 1.45; }
 .quiz .answer { margin: 14px 0 0; font-size: 26px; line-height: 1.5; }
 .quiz mark { background: none; color: var(--shu); }
+.quiz h2 { margin: 26px 0 8px; font-size: 16px; }
+.missed { list-style: none; margin: 0 0 24px; padding: 0; border-top: 1px solid var(--line); }
+.missed li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.missed p { margin: 0; }
+.missed .before { margin: 0 0 10px; }
+.missed .asked { margin-bottom: 6px; font: 400 17px/1.45 var(--jp); }
+.missed :is(.wrong, .right) { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: baseline; font-size: 18px; }
+.missed :is(.wrong, .right) small { color: var(--ink-2); font-size: 13px; }
+.missed .wrong .jp { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--shu); }
+.missed .wrong mark { color: inherit; }
 
 /* ---------- words ---------- */
 .word-list { list-style: none; margin: 0; padding: 0; }

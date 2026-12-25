@@ -49,7 +49,7 @@ web/
       clipboard.js
     ui/           HTML and browser events
       render.js · events.js · html.js · components.js · gloss.js · lookup.js · theme.js
-      header.js · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
+      header.js · back.js (the arrow back, and what screens are called) · reader.js (one part of a lesson) · steps.js (the steps of a session) · quiz.js
       speaking.js (one sentence to say) · tests.js (a test in a list) · today.js (today's list) · calendar.js
       views/      one file per screen
 docs/
@@ -99,8 +99,11 @@ Reuse these before inventing another way.
   `test/ui/views.test.js` checks this.
 - **Every screen says if it counts as studying,** with `study` in `SCREENS` in `app/navigation.js`. The clock runs and shows only there.
 - **Typing Japanese.** The search box is on every screen, so drawing waits while a word is being composed.
+- **Going back.** Every screen but the main page has the arrow from `ui/back.js` at the top, drawn by `ui/render.js`,
+  so a view never adds its own. It leads to where you came from, which `app/navigation.js` keeps in `ui.trail`.
+  A screen that can run out of things to show says so with `over` in `SCREENS`, and is skipped.
 - **Scrolling.** `app/` says what's new by setting `ui.scroll`; `ui/render.js` scrolls there after drawing,
-  and only ever up.
+  and only ever up, except when you go back: then you land where you left that screen.
 - **Tables instead of `if` chains.** Screens, actions, settings fields and step kinds are each an object
   keyed by id. Adding one means adding an entry, not another branch.
 - **A step is one entry per layer:** its title and timing in `domain/session.js`, its `enter`/`leave` in

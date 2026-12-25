@@ -56,6 +56,12 @@
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--shu); outline-offset: 2px;
 }
+/* Back to the screen you came from. */
+.back {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 14px 0 0 -12px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.back:hover { background: var(--paper-2); color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 4px; }
 .row.tight { margin: 0; gap: 16px; }
 

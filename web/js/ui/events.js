@@ -11,6 +11,7 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
   // data-action → what a click on it does
   const actions = {
     nav: (el) => navigation.go(el.dataset.to),
+    back: () => navigation.back(),
     theme: () => settings.change({ theme: themeOf(state.settings) === "dark" ? "light" : "dark" }),
 
     start(el) {
@@ -53,6 +54,10 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
     understand: (el) => speaking.understand(Number(el.dataset.i)),
     "show-sentence": () => speaking.show(),
     "next-sentence": () => speaking.next(),
+    "see-missed"(el) {
+      record(() => (ui.missed = Number(el.dataset.i)));
+      navigation.go("missed");
+    },
     ask: (el) => grammar.ask(Number(el.dataset.i)),
     reveal: () => grammar.reveal(),
     "got-it": () => grammar.next(true),
@@ -60,6 +65,7 @@ export function installEvents({ store, session, today, grammar, speaking, anki, 
     choose: (el) => grammar.choose(Number(el.dataset.i)),
     "next-question": () => grammar.next(),
     "leave-check": () => grammar.leaveCheck(),
+    later: () => (ui.view === "session" ? grammar.leaveCheck() : navigation.back()), // the test waits where you left it
     "next-lesson": () => grammar.leaveCheck("guide"),
     again: () => grammar.again(),
 

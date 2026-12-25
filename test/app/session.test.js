@@ -307,3 +307,22 @@ test("leaving a test halfway: it goes on where you were, also after another test
   grammar.next(), grammar.next();
   assert.deepEqual([state.checks[4], state.halfway], [["2026-12-18"], {}]);
 });
+
+test("back from a test: the grammar is where you left it, and the test keeps its answers", async () => {
+  const app = ippo({ grammarIndex: 6, checks: upTo(6) });
+  const { state, ui, grammar, navigation } = app;
+  navigation.go("guide");
+  grammar.openLesson(3);
+  await settled();
+  const place = ui.guide;
+  await grammar.ask(3);
+  const { check } = state.today;
+  grammar.choose(0);
+  grammar.reveal();
+  navigation.back();
+  assert.deepEqual([ui.view, ui.guide], ["guide", place]);
+  await grammar.ask(3);
+  assert.deepEqual([ui.view, state.today.check === check, check.shown], ["check", true, true]);
+  navigation.go("guide");
+  assert.equal(ui.guide.lesson, 6); // from the menu it's the bookmark again
+});

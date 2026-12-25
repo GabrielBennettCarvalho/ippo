@@ -15,7 +15,8 @@ What else it does:
   three to eight questions from every part of it. Until you pass it once you pick the right sentence, after that
   you say it yourself. A test you leave halfway waits for you. Pass it on two different
   days and the lesson counts as learned. What you miss comes back the next day, and a learned lesson is asked
-  about again after a week and after another month. The Tests screen has all of them, to take whenever you like.
+  about again after a week and after another month. The end of a test shows which
+  questions you missed, and the Tests screen keeps them until you pass. It has all the tests, to take whenever you like.
 - Click a Japanese word to look it up, conjugated or not (right-click if it's on a button), or search in
   the box at the top, in Japanese, romaji or English.
 - The sentences come from Anki cards you know, with their recorded voice. At first you only repeat them.

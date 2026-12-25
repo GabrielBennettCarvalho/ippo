@@ -74,7 +74,7 @@ strong { font-weight: 650; }
 .muted { color: var(--ink-2); }
 
 #app { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 0 32px 80px; }
-.view:is(.view-session, .view-check, .view-speak, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; margin: 0 auto; }
+.view:is(.view-session, .view-check, .view-missed, .view-speak, .view-done, .view-settings, .view-words, .view-roadmap) { max-width: 700px; margin: 0 auto; }
 /* Wide enough to use the window, narrow enough to stay one page. The bar on top lines up with it. */
 .view-home { max-width: var(--page); margin: 0 auto; }
 .view-tests { max-width: 1040px; margin: 0 auto; }

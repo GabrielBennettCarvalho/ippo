@@ -1,5 +1,6 @@
 // Draws the state on the page.
 import { activeStep, elapsed, isOver } from "../domain/session.js";
+import { backArrow } from "./back.js";
 import { header } from "./header.js";
 import { clock } from "./html.js";
 import { hideLookup } from "./lookup.js";
@@ -9,6 +10,7 @@ import { checkView } from "./views/check.js";
 import { doneView } from "./views/done.js";
 import { guideView } from "./views/guide.js";
 import { homeView } from "./views/home.js";
+import { missedView } from "./views/missed.js";
 import { roadmapView } from "./views/roadmap.js";
 import { sessionView } from "./views/session.js";
 import { speakView } from "./views/speak.js";
@@ -22,6 +24,7 @@ const VIEWS = {
   check: checkView,
   speak: speakView,
   tests: testsView,
+  missed: missedView,
   done: doneView,
   roadmap: roadmapView,
   guide: guideView,
@@ -32,6 +35,7 @@ const VIEWS = {
 export function createRenderer(store, root) {
   const { state, ui } = store;
   let drawn = null; // the view on screen
+  const leftAt = {}; // view → how far down you were when you left it
   let composing = false; // a word half typed in Japanese, which a redraw would cut short
   let waiting = false;
 
@@ -41,8 +45,9 @@ export function createRenderer(store, root) {
     if (waiting) setTimeout(draw); // after the word has gone into the box
   });
 
-  /** Back up to what's new. Never down: that reads as the page jumping. */
+  /** Back up to what's new. Never down, which reads as the page jumping, unless you go back to where you were. */
   function scrollBack(target) {
+    if (target === "back") return window.scrollTo({ top: leftAt[ui.view] ?? 0 });
     const el = target === "top" || ui.view === "guide" ? null : document.querySelector(`.${target}`);
     const top = el ? Math.max(0, scrollY + el.getBoundingClientRect().top - 24) : 0;
     window.scrollTo({ top: Math.min(scrollY, top) });
@@ -52,7 +57,10 @@ export function createRenderer(store, root) {
     waiting = composing;
     if (waiting) return;
     applyTheme(state.settings);
-    if (ui.view !== drawn) hideLookup();
+    if (ui.view !== drawn) {
+      hideLookup();
+      leftAt[drawn] = scrollY;
+    }
     drawn = ui.view;
 
     const active = document.activeElement;
@@ -60,7 +68,7 @@ export function createRenderer(store, root) {
     const caret = focused && active.type === "text" ? active.selectionStart : null;
     const listAt = document.querySelector(".lessons > div")?.scrollTop;
 
-    root.innerHTML = header(store) + `<main class="view view-${ui.view}">${VIEWS[ui.view](store)}</main>`;
+    root.innerHTML = header(store) + `<main class="view view-${ui.view}">${backArrow(store)}${VIEWS[ui.view](store)}</main>`;
 
     const list = document.querySelector(".lessons > div");
     if (list) {

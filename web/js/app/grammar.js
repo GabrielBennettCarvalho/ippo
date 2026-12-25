@@ -217,7 +217,9 @@ export function createGrammar({ state, ui, date, update }, { loadLesson, finishS
       update(() => (state.current.lesson = state.grammarIndex));
       finishStep("done");
     },
-    openGuide: () =>
+    /** At the bookmark, or where you were if you came back. */
+    openGuide: ({ isBack }) =>
+      (isBack && ui.guide) ||
       update(() => {
         ui.guide = bookmark(state, LESSONS);
         ui.section = null;

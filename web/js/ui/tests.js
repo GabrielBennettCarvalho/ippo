@@ -12,11 +12,12 @@ export const statusMark = (status) => {
   return `<span class="mark" ${name ? `title="${name}" role="img" aria-label="${name}"` : ""}>${mark}</span>`;
 };
 
-export function testRow(state, i, more = "") {
+export function testButton(state, i, look = "ghost sm") {
   const label = halfwayLessons(state).includes(i) ? "Continue" : "Take test";
-  return row(state, i, `${more}
-    <button class="btn ghost sm" data-action="ask" data-i="${i}" aria-label="${label}: ${esc(LESSONS[i].title)}">${label}</button>`);
+  return `<button class="btn ${look}" data-action="ask" data-i="${i}" aria-label="${label}: ${esc(LESSONS[i].title)}">${label}</button>`;
 }
+
+export const testRow = (state, i, more = "") => row(state, i, `${more}${testButton(state, i)}`);
 
 function row(state, i, aside) {
   const status = statusOf(state, LESSONS, i);

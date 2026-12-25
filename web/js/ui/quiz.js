@@ -1,6 +1,6 @@
 // One question of a lesson's test, or how it went, in a session or on its own screen.
 import { LESSONS } from "../../data/guide/index.js";
-import { isOver } from "../domain/check.js";
+import { isOver, missedQuestions } from "../domain/check.js";
 import { kanaOf, statusOf } from "../domain/progress.js";
 import { button, knowsKana, textButton } from "./components.js";
 import { esc } from "./html.js";
@@ -27,6 +27,17 @@ const nameOf = ({ practice }) => (practice ? "Practice" : "Test");
 const title = (check, where) =>
   `<p class="lesson"><span class="muted">${where}</span><strong>${esc(LESSONS[check.lesson].title)}</strong></p>`;
 
+/** What went wrong: the question, what you picked if there was a choice, and the right answer. */
+export function missedList(questions) {
+  const line = (look, label, text) => `<p class="${look}"><small>${label}</small><span class="jp">${text}</span></p>`;
+  const item = ({ ask, before, options, right, picked, answer }) => `<li>
+      ${linesBefore(before)}
+      <p class="asked">${esc(ask)}</p>
+      ${options && picked != null ? line("wrong", "You picked", options[picked]) : ""}
+      ${line("right", "Right answer", options ? options[right] : answer)}</li>`;
+  return questions.length ? `<h2>What you missed</h2><ul class="missed">${questions.map(item).join("")}</ul>` : "";
+}
+
 function result(state, check) {
   const { lesson, questions, missed, practice, read } = check;
   const right = `${questions.length - missed.length} of ${questions.length} right`;
@@ -39,6 +50,7 @@ function result(state, check) {
     return `${title(check, nameOf(check))}
       <p class="ask">${right}.</p>
       ${comesBack ? `<p class="hint">${missed.length === 1 ? "The one you missed comes" : `The ${missed.length} you missed come`} back tomorrow.</p>` : ""}
+      ${missedList(missedQuestions(check))}
       <div class="row">${onward}${button("again", "Practice again", "ghost")}${home}</div>`;
   }
   const learned = status === "learned";
@@ -55,7 +67,7 @@ export function quiz(state, check) {
   const isKana = kanaOf(LESSONS[check.lesson]);
   const last = at + 1 === questions.length;
   const canSkip = isKana && state.current?.check !== check;
-  const onward = shown ? button("next-question", last ? "See how it went" : "Next") : textButton("leave-check", "Later");
+  const onward = shown ? button("next-question", last ? "See how it went" : "Next") : textButton("later", "Later");
   return `
     <section class="quiz">
       ${title(check, `${nameOf(check)} · ${at + 1} of ${questions.length}`)}
@@ -71,7 +83,7 @@ export function quiz(state, check) {
                  ? `<p class="answer jp">${q.answer}</p>
                     <div class="row">${button("got-it", "Got it")}${button("not-yet", "Not yet", "ghost")}</div>`
                  : `<p class="hint">Say it in Japanese. Close counts, and you can look up words in the box at the top.</p>
-                    <div class="row">${button("reveal", "Show answer")}${textButton("leave-check", "Later")}</div>`
+                    <div class="row">${button("reveal", "Show answer")}${textButton("later", "Later")}</div>`
              }`
       }
     </section>`;

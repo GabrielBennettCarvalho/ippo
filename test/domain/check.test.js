@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LESSONS } from "../../web/data/guide/index.js";
-import { choose, halfwayLessons, isOver, newCheck, nextQuestion, questionCount, recordCheck, setAside, withoutOldCheck } from "../../web/js/domain/check.js";
+import { choose, halfwayLessons, isOver, missedQuestions, newCheck, nextQuestion, questionCount, recordCheck, setAside, withoutOldCheck } from "../../web/js/domain/check.js";
 import { choices } from "../../web/js/domain/choices.js";
 import { kanaSound } from "../../web/js/domain/japanese/romaji.js";
 
@@ -93,6 +93,37 @@ test("what you missed is asked again the next time", () => {
   }
   const kana = newCheck(0, { title: "Hiragana", examples: 0 }, [], fresh({ missed: { 0: { on: "2026-12-17", asks: ["ぬ"] } } }), DAY);
   assert.ok(kana.questions.some((q) => q.ask === "ぬ"));
+});
+
+test("after a test you can see which questions went wrong, and what you picked", () => {
+  const picking = take(fresh(), DAY, 2).check;
+  assert.deepEqual(missedQuestions(picking), picking.questions.slice(0, 2));
+  for (const { picked, right } of missedQuestions(picking)) assert.equal(picked, (right + 1) % 3);
+  const saying = take(fresh({ checks: { 0: ["2026-12-17"] } }), DAY, 1).check;
+  assert.deepEqual(missedQuestions(saying), saying.questions.slice(0, 1));
+  assert.deepEqual(missedQuestions(take(fresh(), DAY).check), []);
+});
+
+test("what you missed is kept until you pass, and practice leaves it alone", () => {
+  const state = fresh();
+  const { check } = take(state, DAY, 2);
+  assert.deepEqual(state.missed[0].questions, check.questions.slice(0, 2));
+  take(state, DAY, 1); // practice
+  assert.equal(state.missed[0].questions.length, 2);
+  take(state, "2026-12-19");
+  assert.equal(state.missed[0], undefined);
+});
+
+test("only the one you missed is shown when two questions ask the same", () => {
+  const check = { questions: [{ ask: "Is cat.", answer: "猫だ。" }, { ask: "Is cat.", answer: "ねこだ。" }], at: 0, missed: [] };
+  nextQuestion(check, true);
+  nextQuestion(check, false);
+  assert.deepEqual(missedQuestions(check).map((q) => q.answer), ["ねこだ。"]);
+});
+
+test("a test begun before misses were marked still shows them", () => {
+  const questions = [{ ask: "Is cat.", options: ["猫だ。", "犬だ。"], right: 0 }, { ask: "Is dog.", answer: "犬だ。" }];
+  assert.deepEqual(missedQuestions({ questions, missed: ["Is cat."] }), [questions[0]]);
 });
 
 test("a second click doesn't change the answer", () => {

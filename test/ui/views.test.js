@@ -11,6 +11,7 @@ import { checkView } from "../../web/js/ui/views/check.js";
 import { doneView } from "../../web/js/ui/views/done.js";
 import { guideView } from "../../web/js/ui/views/guide.js";
 import { homeView } from "../../web/js/ui/views/home.js";
+import { missedView } from "../../web/js/ui/views/missed.js";
 import { roadmapView } from "../../web/js/ui/views/roadmap.js";
 import { sessionView } from "../../web/js/ui/views/session.js";
 import { settingsView } from "../../web/js/ui/views/settings.js";
@@ -37,7 +38,7 @@ function filled() {
   return store;
 }
 
-const views = { homeView, checkView, speakView, testsView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
+const views = { homeView, checkView, speakView, testsView, missedView, sessionView, doneView, roadmapView, guideView, wordsView, settingsView };
 const check = (html) => {
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
   // The word popup leaves buttons alone, so Japanese on one that does nothing can't be looked up.
@@ -76,9 +77,37 @@ test("every step has something to show", () => {
           asking.state.current.check = { lesson: 5, questions, at, shown, picked: shown ? 1 : null, missed, practice };
           const html = STEP_BODIES.grammar(asking);
           check(html);
-          assert.equal(html.includes("「何？」</span><small>What &lt;is&gt; it?"), at === 1);
+          assert.equal(html.includes("「何？」</span><small>What &lt;is&gt; it?"), at === 1 || (at === 2 && missed.length === 1)); // also with the ones you missed
           if (at === 2) assert.equal(/back tomorrow/.test(html), missed.length === 1 && !practice);
         }
+});
+
+test("the end of a test shows what you missed, your pick and the right answer", () => {
+  const store = filled();
+  const questions = [
+    { ask: "It's a cat.", options: ["猫だ。", "犬だ。"], right: 0, picked: 1, wrong: true },
+    { ask: "It's a <fish>.", answer: "魚だ。", wrong: true },
+    { ask: "It's a bird.", answer: "鳥だ。", wrong: false },
+  ];
+  store.state.today = { check: { lesson: 5, questions, at: 3, shown: false, picked: null, missed: ["It's a cat.", "It's a <fish>."], practice: false } };
+  const html = checkView(store);
+  check(html);
+  assert.match(html, /It&#39;s a cat\..*You picked.*犬だ。.*Right answer.*猫だ。.*It&#39;s a &lt;fish&gt;\..*Right answer.*魚だ。/s);
+  assert.equal(html.match(/You picked/g).length, 1); // nothing was picked for the one you said
+  assert.doesNotMatch(html, /鳥/);
+});
+
+test("the Tests screen leads to what you missed, unless an older version didn't keep it", () => {
+  const store = filled();
+  const questions = [{ ask: "It's a cat.", options: ["猫だ。", "犬だ。"], right: 0, picked: 1, wrong: true }];
+  store.state.missed = { 5: { on: "2026-12-17", asks: ["It's a cat."], questions }, 6: { on: "2026-12-17", asks: ["Is fish."] } };
+  const list = testsView(store);
+  check(list);
+  assert.deepEqual([...list.matchAll(/see-missed" data-i="(\d+)"/g)].map(([, i]) => i), ["5"]);
+  store.ui.missed = 5;
+  const html = missedView(store);
+  check(html);
+  assert.match(html, /You picked.*犬だ。.*Right answer.*猫だ。.*data-action="ask" data-i="5"/s);
 });
 
 test("options are buttons until you pick one, then text whose words can be looked up", () => {

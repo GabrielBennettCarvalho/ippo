@@ -1,5 +1,6 @@
 // The bar at the top of every screen.
 import { SCREENS } from "../app/navigation.js";
+import { NAMES } from "./back.js";
 import { esc } from "./html.js";
 import { themeOf } from "./theme.js";
 import { runText } from "./today.js";
@@ -22,9 +23,9 @@ export function header(store) {
   const a = ui.anki.status;
   const label = { ok: "Anki connected", checking: "Looking for Anki", offline: "Anki not running", denied: "Anki blocked this page" }[a];
   const dark = themeOf(state.settings) === "dark";
-  const link = (view, name) => {
+  const link = (view) => {
     const here = ui.view === view;
-    return `<button class="link ${here ? "on" : ""}" ${here ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${name}</button>`;
+    return `<button class="link ${here ? "on" : ""}" ${here ? 'aria-current="page"' : ""} data-action="nav" data-to="${view}">${NAMES[view]}</button>`;
   };
   const chip = () => `<button class="run-chip" data-action="to-list" title="Time studied today. Click for today's plan."><span data-run role="timer">${runText(state.today)}</span></button>`;
   return `
@@ -35,7 +36,7 @@ export function header(store) {
       ${ui.view === "words" ? "" : find(store)}
       ${SCREENS[ui.view].study && state.today ? chip() : ""}
       <nav>
-        ${link("roadmap", "Roadmap")}${link("guide", "Grammar")}${link("speak", "Speak")}${link("tests", "Tests")}${link("words", "Dictionary")}${link("settings", "Settings")}
+        ${["roadmap", "guide", "speak", "tests", "words", "settings"].map(link).join("")}
         <span class="anki-dot ${a}" title="${label}" role="status" aria-label="${label}"><i></i>Anki</span>
         <button class="icon" data-action="theme" aria-label="${dark ? "Switch to light mode" : "Switch to dark mode"}" title="${dark ? "Light mode" : "Dark mode"}">${dark ? ICONS.sun : ICONS.moon}</button>
       </nav>
