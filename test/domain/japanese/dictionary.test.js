@@ -36,6 +36,24 @@ test("explains particles as particles, not as rare nouns", () => {
   assert.match(r.entry.kind, /particle/);
 });
 
+test("doesn't take a particle and the next word for one word", () => {
+  const cases = [
+    ["猫はいる", "は", "いる"], ["猫はいない", "は", "いる"], ["友達になった", "に", "なる"], ["部屋にくる", "に", "来る"],
+    ["ボブもする", "も", "する"], ["今日はいい天気", "は", "いい"],
+  ];
+  for (const [text, particle, next] of cases) {
+    const at = text.search(/(?<=[^ぁ-ん])[はにもが]/);
+    assert.equal(word(text, at), particle, text);
+    assert.equal(word(text, at + 1), next, text);
+  }
+  assert.match(lookup("猫はいる", 2).entry.meanings[0], /exist/); // not 要る, to need
+});
+
+test("keeps words that only look like a particle and another word", () => {
+  const cases = [["はいる", 1, "入る"], ["図書館には", 3, "には"], ["日本ではちょっと", 2, "では"], ["優しいところも", 3, "ところ"], ["子犬はとても好き", 3, "とても"]];
+  for (const [text, at, expected] of cases) assert.equal(word(text, at), expected, text);
+});
+
 test("reads words the way the guide teaches them", () => {
   assert.equal(lookup("彼は", 0).entry.reading, "かれ");
   assert.equal(word("今日は忙しい"), "今日");

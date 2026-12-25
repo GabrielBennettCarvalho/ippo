@@ -64,6 +64,7 @@ function present([kanji, kana, senses, usuallyKana], matched, how = []) {
     kind: posName(senses[0][0]),
     meanings: senses.slice(0, 3).map((s) => s[1]),
     how,
+    inKana: !kanji.length || !!usuallyKana,
   };
 }
 
@@ -86,7 +87,9 @@ function rank(dictionary, ids, text) {
     if (kanji.includes(text)) {
       return (kanji[0] === text ? 0 : 1) + (usuallyKana ? 2 : 0) - (t && kana.includes(t.reading) ? 4 : 0);
     }
-    const bonus = taughtAt(dictionary, i) < Infinity ? -1.5 : 0;
+    // いる is taught in kana and 要る in kanji, so いる in kana is the first one.
+    const taughtInKana = t && !t.reading && !kanji.some((k) => taught.has(k));
+    const bonus = taughtInKana ? -2 : taughtAt(dictionary, i) < Infinity ? -1.5 : 0;
     if (!kanji.length || usuallyKana) return bonus + (kana[0] === text ? 0 : 1);
     return bonus + (/\bn\b/.test(senses[0][0]) ? 3 : 2);
   };
@@ -99,8 +102,9 @@ const NOT_WORDS = new Set(["今日は", "今晩は", "行けない"]);
 /** The word written exactly as `text`, or null. */
 function match(dictionary, text) {
   const { entries, index, taught } = dictionary;
-  if (SMALL[text]) return { word: text, reading: "", kind: SMALL[text][0], meanings: [SMALL[text][1]], how: [] };
+  if (SMALL[text]) return { word: text, reading: "", kind: SMALL[text][0], meanings: [SMALL[text][1]], how: [], inKana: true };
   let best = null;
+  let inKana = null;
   for (const form of originals(text)) {
     if (NOT_WORDS.has(form.text)) continue;
     const ids = (index.get(form.text) || []).filter((i) => !form.kind || entries[i][2].some((s) => isKind(s[0], form.kind)));
@@ -110,16 +114,46 @@ function match(dictionary, text) {
     const unlikely = entries[i][3] && entries[i][0].includes(form.text) && !taught.has(form.text);
     const cost = form.how.length + (unlikely ? 3 : 0);
     if (!best || cost < best.cost) best = { cost, i, form };
+    if (!inKana && entries[i][3] && taught.get(form.text)?.reading === "") inKana = { cost, i, form };
   }
+  // A form of a word the guide teaches in kana comes before a kanji noun it never teaches: いない is いる, not 以内.
+  if (inKana && !entries[best.i][3] && taughtAt(dictionary, best.i) === Infinity && /\bn\b/.test(entries[best.i][2][0][0])) best = inKana;
   const t = taught.get(text);
   if (t && (!best || (best.form.how.length > 0 && t.reading !== ""))) {
-    return { word: text, reading: t.reading, kind: "", meanings: [t.meaning], how: [] };
+    return { word: text, reading: t.reading, kind: "", meanings: [t.meaning], how: [], inKana: !t.reading };
   }
   if (!best) return null;
   const entry = present(entries[best.i], best.form.text, best.form.how);
   const hint = taught.get(entry.word)?.reading;
   if (hint && entry.reading && entries[best.i][1].includes(hint)) entry.reading = hint;
   return entry;
+}
+
+const LONGEST = 14; // letters tried for one word
+
+/** The longest word starting at `start` that also covers `at`: { start, end, entry } or null. */
+function longestFrom(dictionary, run, start, at) {
+  for (let end = Math.min(run.length, start + LONGEST); end > at; end--) {
+    const entry = match(dictionary, run.slice(start, end));
+    if (entry) return { start, end, entry };
+  }
+  return null;
+}
+
+const AFTER_NOUN = /^[はがをにでともへ][ぁ-ん]+$/;
+
+/**
+ * Whether a match is really a particle and the start of the next word: 猫はいる is は + いる, not 入る.
+ * A word you'd expect in kanji gives way to one you'd expect in kana, or to a verb that reaches further.
+ * A word you'd expect in kana only gives way to one that reaches further: は + いない, not はい.
+ */
+function startsWithParticle(dictionary, run, { start, end, entry }) {
+  if (start === 0 || SMALL[entry.word] || !AFTER_NOUN.test(run.slice(start, end))) return false;
+  const next = longestFrom(dictionary, run, start + 1, end - 1);
+  if (!next) return false;
+  const further = next.end > end;
+  if (entry.inKana) return further && next.entry.inKana && !SMALL[run.slice(start + 1, end)]; // には is one thing
+  return next.entry.inKana || (further && next.entry.kind.includes("verb"));
 }
 
 const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
@@ -143,11 +177,11 @@ export function lookup(dictionary, text, offset) {
 
   let best = null;
   for (const start of starts) {
-    for (let end = Math.min(run.length, start + 14); end > at; end--) {
-      if (best && end - start <= best.end - best.start) break;
-      const entry = match(dictionary, run.slice(start, end));
-      if (entry) best = { start, end, entry };
+    let found = longestFrom(dictionary, run, start, at);
+    if (found && startsWithParticle(dictionary, run, found)) {
+      found = start === at ? { start, end: at + 1, entry: match(dictionary, run[at]) } : longestFrom(dictionary, run, start + 1, at);
     }
+    if (found && (!best || found.end - found.start > best.end - best.start)) best = found;
   }
   return best && { start: best.start + from, end: best.end + from, entry: best.entry };
 }
