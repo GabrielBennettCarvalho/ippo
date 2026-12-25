@@ -48,6 +48,28 @@ An anime character in the corner of the screen.
   test speaking.
 - **?** A test at the end of each chapter, made from words you've studied and lessons you've read.
 
+## 4. Shows and books made for Japanese people
+
+For when Kaishi is finished. Before that there are too many unknown words for it to be any fun.
+
+- ippo says what to do next, so nobody has to find their way through all the tools and sites. The other tools do
+  their one job when ippo sends you there.
+- Watching counts when you tick off an episode. No timer on something you enjoy.
+- Help with finding something that isn't too hard. [Jiten](https://jiten.moe) and [JPDB](https://jpdb.io) rank
+  shows, books and games by difficulty.
+- Sentence mining: turning a sentence you met into an Anki card. Yomitan does this while you read, and asbplayer
+  while you watch.
+- Help with choosing which words get a card: ones you could guess from the scene or keep meeting, and that are
+  common enough.
+- A limit on new cards a day, so they don't pile up again.
+- Listening again to what you've watched, with the silent parts cut out.
+- Places to talk with people in Japanese.
+- **?** How many new cards a day. 10 to 15 may be too much. Proposal: start with 3.
+- **?** How ippo picks what to suggest. Proposal: three shows at your level, from a short list or from Jiten's ratings.
+- **?** Whether ippo uses the APIs of Yomitan and asbplayer. Both need something extra installed. Proposal: first only
+  count the new cards in Anki, which ippo already talks to.
+- **?** How reading counts, since there's no episode to tick off.
+
 ## Maybe
 
 - Reviewing Anki cards inside ippo.
