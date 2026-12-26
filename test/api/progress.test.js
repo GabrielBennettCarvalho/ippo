@@ -39,8 +39,13 @@ test("a save is still there after the database is opened again", () => {
   const folder = mkdtempSync(join(tmpdir(), "ippo-"));
   const file = join(folder, "ippo.db");
   try {
-    openProgress(file).save("mika", { grammarIndex: 5 });
-    assert.deepEqual(openProgress(file).load("mika"), { grammarIndex: 5 });
+    const before = openProgress(file);
+    before.save("mika", { grammarIndex: 5 });
+    before.close(); // Windows won't delete a file that's still open
+    const after = openProgress(file);
+    const loaded = after.load("mika");
+    after.close();
+    assert.deepEqual(loaded, { grammarIndex: 5 });
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
